@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOPForge — SOP-to-Agentic-Workflow Wireframe</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#6366F1',
+              600: '#4F46E5',
+              700: '#4338CA',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .dot-grid {
+      background-color: #F8FAFC;
+      background-image: radial-gradient(#CBD5E1 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .node-selected {
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25), 0 10px 15px -3px rgba(15, 23, 42, 0.08);
+      border-color: #4F46E5 !important;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+    @keyframes sopPulse {
+      0% { background-color: #FEF08A; }
+      100% { background-color: #EEF2FF; }
+    }
+    .sop-highlight-pulse {
+      animation: sopPulse 1.1s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-6 h-16 flex items-center justify-between gap-4 shrink-0">
+    <!-- Brand & Document Badge -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="font-bold text-slate-900 tracking-tight text-base">SOPForge</span>
+        <span class="text-slate-300 hidden sm:inline">/</span>
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200 truncate">
+          SOP-FIN-014
+        </span>
+      </div>
+    </div>
+
+    <!-- Interactive 4-Step Journey Stepper -->
+    <nav id="journey-stepper" aria-label="Workflow Journey" class="hidden md:flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200">
+      <!-- Rendered dynamically by JS -->
+    </nav>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="resetPrototype()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        Reset Demo
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Stepper Bar -->
+  <div id="mobile-stepper" class="md:hidden bg-white border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-1 overflow-x-auto">
+    <!-- Rendered dynamically by JS -->
+  </div>
+
+  <!-- Main Workspace Container -->
+  <main id="app-root" class="flex-1 flex flex-col min-h-0">
+    <!-- Rendered dynamically based on current stage -->
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SAMPLE SOP DATA & INITIAL STATE
+    // =========================================================================
+
+    const SOP_DATA = {
+      id: 'SOP-FIN-014',
+      filename: 'SOP-FIN-014_AP_Invoice_Triage.pdf',
+      title: 'Accounts Payable Invoice Triage & Approval',
+      owner: 'Finance Operations',
+      parsedTime: '1.1s',
+      verifiedFacts: [
+        { id: 'fact_1', ref: '§2.1', text: 'ERP: NetSuite' },
+        { id: 'fact_2', ref: '§4.1', text: 'Approval threshold: $5,000' },
+        { id: 'fact_3', ref: '§4.2', text: 'Tier-1 Vendor: >$50k annual spend' }
+      ],
+      glossary: [
+        { term: 'Tier-1 Vendor', definition: 'Approved vendors with annual spend > $50,000 (§4.2).' },
+        { term: '3-Way Match', definition: 'Cross-checking Invoice, NetSuite Purchase Order, and Goods Receipt (§2.1).' },
+        { term: 'Cost Center Owner', definition: 'Department budget holder responsible for approving invoices > $5,000 (§4.1).' }
+      ],
+      sections: [
+        {
+          id: 'sec_1',
+          code: '§1.0',
+          title: 'Invoice Intake & Document Capture',
+          text: 'All vendor invoices arrive via email at ap@company.com as PDF attachments. Invoices must be parsed for vendor name, invoice number, PO number, line items, and total amount before entering the Accounts Payable workflow.',
+          hasAmbiguity: false,
+          ambiguityNote: null
+        },
+        {
+          id: 'sec_2',
+          code: '§2.1',
+          title: 'ERP Lookup & 3-Way Match',
+          text: 'Extracted invoice data is validated against NetSuite ERP. The system performs a 3-way match comparing the vendor invoice against the open Purchase Order and Goods Receipt.',
+          hasAmbiguity: false,
+          ambiguityNote: null
+        },
+        {
+          id: 'sec_3',
+          code: '§3.1–§3.2',
+          title: 'Missing PO & Price Variance Exceptions',
+          text: '§3.1: If a vendor invoice arrives without a valid PO number, AP must resolve the missing reference before posting. §3.2: Minor price discrepancies between the invoice and PO may be tolerated without manual intervention, while larger variances require review.',
+          hasAmbiguity: true,
+          ambiguityNote: 'Missing PO handling rule & exact invoice-to-PO price variance tolerance unspecified.'
+        },
+        {
+          id: 'sec_4',
+          code: '§4.1–§4.2',
+          title: 'High-Value Approval Threshold & Vendor Tiers',
+          text: '§4.1: Any invoice exceeding $5,000 requires formal approval from the Cost Center Owner prior to NetSuite voucher posting. §4.2: Tier-1 Vendors are defined as approved suppliers with annual spend exceeding $50,000.',
+          hasAmbiguity: true,
+          ambiguityNote: 'Preferred approval delivery channel (Slack, Email, or Jira) not specified.'
+        },
+        {
+          id: 'sec_5',
+          code: '§4.3',
+          title: 'Approver SLA & Escalation Policy',
+          text: 'Approval requests must be actioned promptly to avoid late-payment penalties. If an approver does not respond within 24 hours, the AP team must escalate the pending invoice.',
+          hasAmbiguity: true,
+          ambiguityNote: 'Exact 24-hour non-response escalation fallback path is undefined.'
+        }
+      ]
+    };
+
+    function createInitialDecisions() {
+      return [
+        {
+          id: 'q1',
+          round: 1,
+          roundLabel: 'Round 1 • Q1',
+          sopRef: '§3.1',
+          sopSectionId: 'sec_3',
+          shortLabel: 'Missing PO Handling',
+          question: 'If a vendor invoice arrives without a PO number, how should the agent handle it?',
+          options: [
+            { label: 'Draft email for AP approval', recommended: true },
+            { label: 'Email vendor automatically', recommended: false },
+            { label: 'Reject and log in NetSuite', recommended: false }
+          ],
+          selectedOption: 'Draft email for AP approval',
+          mode: 'option', // 'option' | 'override' | 'sme'
+          overrideText: '',
+          showOverrideInput: false
+        },
+        {
+          id: 'q2',
+          round: 1,
+          roundLabel: 'Round 1 • Q2',
+          sopRef: '§3.2',
+          sopSectionId: 'sec_3',
+          shortLabel: 'Price Variance Tolerance',
+          question: 'What price variance between invoice and PO can be auto-approved without human review?',
+          options: [
+            { label: 'Up to 2% or $100 (whichever is lower)', recommended: true },
+            { label: 'Strict 0% match only', recommended: false },
+            { label: 'Up to 5% for Tier-1 vendors', recommended: false }
+          ],
+          selectedOption: 'Up to 2% or $100 (whichever is lower)',
+          mode: 'option',
+          overrideText: '',
+          showOverrideInput: false
+        },
+        {
+          id: 'q3',
+          round: 2,
+          roundLabel: 'Round 2 • Q3',
+          sopRef: '§4.1',
+          sopSectionId: 'sec_4',
+          shortLabel: 'High-Value Approval Channel',
+          question: 'For invoices over $5,000, where should the approval request be sent?',
+          options: [
+            { label: 'Slack DM with Approve/Reject buttons + NetSuite sync', recommended: true },
+            { label: 'Email to Cost Center Owner', recommended: false },
+            { label: 'Create Jira Finance ticket', recommended: false }
+          ],
+          selectedOption: 'Slack DM with Approve/Reject buttons + NetSuite sync',
+          mode: 'option',
+          overrideText: '',
+          showOverrideInput: false
+        },
+        {
+          id: 'q4',
+          round: 2,
+          roundLabel: 'Round 2 • Q4',
+          sopRef: '§4.3',
+          sopSectionId: 'sec_5',
+          shortLabel: '24h Approver SLA Fallback',
+          question: 'If an approver does not respond within 24 hours, what is the fallback?',
+          options: [
+            { label: 'Escalate to Department VP and notify #ap-triage', recommended: true },
+            { label: 'Send daily reminder for 3 days', recommended: false },
+            { label: 'Auto-hold invoice until manual review', recommended: false }
+          ],
+          selectedOption: 'Escalate to Department VP and notify #ap-triage',
+          mode: 'option',
+          overrideText: '',
+          showOverrideInput: false
+        }
+      ];
+    }
+
+    let state = {
+      stage: 1, // 1: Upload, 2: Process Interview, 3: Plan Sign-Off, 4: Agentic Canvas
+      interviewRound: 1, // 1 or 2
+      round1Submitted: false,
+      round2Submitted: false,
+      rightTab: 'sop', // 'sop' | 'decisions' | 'preview'
+      activeSopSection: 'sec_3',
+      pulseSopSection: false,
+      factsExpanded: true,
+      decisions: createInitialDecisions(),
+      selectedNodeId: 'node_5',
+      canvasZoom: 1,
+      nodeTweaks: {}, // { nodeId: [ { text, time } ] }
+      nodeOverrides: {}, // { nodeId: { subtitle?, configPatch? } }
+      chatInput: ''
+    };
+
+    // =========================================================================
+    // 2. HELPER FUNCTIONS
+    // =========================================================================
+
+    function getDecision(id) {
+      return state.decisions.find(d => d.id === id);
+    }
+
+    function getDecisionDisplayValue(d) {
+      if (d.mode === 'sme') return 'Flagged for SME Review (HITL Fallback)';
+      if (d.mode === 'override' && d.overrideText.trim()) return d.overrideText.trim();
+      return d.selectedOption;
+    }
+
+    function showToast(message, type = 'indigo') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        indigo: 'bg-slate-900 text-white border-slate-800',
+        emerald: 'bg-emerald-900 text-emerald-50 border-emerald-800',
+        amber: 'bg-amber-900 text-amber-50 border-amber-800'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium animate-fade-up ${colors[type] || colors.indigo}`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    function resetPrototype() {
+      state = {
+        stage: 1,
+        interviewRound: 1,
+        round1Submitted: false,
+        round2Submitted: false,
+        rightTab: 'sop',
+        activeSopSection: 'sec_3',
+        pulseSopSection: false,
+        factsExpanded: true,
+        decisions: createInitialDecisions(),
+        selectedNodeId: 'node_5',
+        canvasZoom: 1,
+        nodeTweaks: {},
+        nodeOverrides: {},
+        chatInput: ''
+      };
+      render();
+      showToast('Prototype reset to Stage 1: SOP Upload');
+    }
+
+    function goToStage(stageNum) {
+      state.stage = stageNum;
+      if (stageNum === 2) {
+        state.activeSopSection = state.interviewRound === 1 ? 'sec_3' : 'sec_4';
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 3. HEADER STEPPER RENDERER
+    // =========================================================================
+
+    function renderStepper() {
+      const steps = [
+        { num: 1, label: 'SOP Upload' },
+        { num: 2, label: 'Process Interview' },
+        { num: 3, label: 'Plan Sign-Off' },
+        { num: 4, label: 'Agentic Canvas' }
+      ];
+
+      const desktopNav = document.getElementById('journey-stepper');
+      desktopNav.innerHTML = steps.map((s, idx) => {
+        const isActive = state.stage === s.num;
+        const isCompleted = state.stage > s.num;
+        return `
+          <button onclick="goToStage(${s.num})" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            isActive
+              ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80 font-semibold'
+              : isCompleted
+                ? 'text-slate-700 hover:bg-white/60'
+                : 'text-slate-500 hover:text-slate-800 hover:bg-white/50'
+          }">
+            ${isCompleted
+              ? `<span class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>`
+              : `<span class="w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${isActive ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}">${s.num}</span>`
+            }
+            <span>${s.label}</span>
+          </button>
+          ${idx < steps.length - 1 ? `<svg class="w-3.5 h-3.5 text-slate-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>` : ''}
+        `;
+      }).join('');
+
+      const mobileNav = document.getElementById('mobile-stepper');
+      mobileNav.innerHTML = steps.map(s => {
+        const isActive = state.stage === s.num;
+        return `
+          <button onclick="goToStage(${s.num})" class="whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium ${
+            isActive ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'text-slate-500'
+          }">${s.num}. ${s.label}</button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 4. STAGE 1: SOP UPLOAD & INGESTION
+    // =========================================================================
+
+    function renderStage1() {
+      return `
+        <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-10 animate-fade-up">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-medium border border-indigo-100 mb-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+                Stage 1 of 4 • Document Ingestion
+              </div>
+              <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Upload Standard Operating Procedure</h1>
+              <p class="text-sm text-slate-500 mt-1">SOPForge parses your operational runbook, extracts verifiable facts, and isolates ambiguities for the Process Interview.</p>
+            </div>
+            <button onclick="goToStage(2)" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all shrink-0">
+              Start Process Interview
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Pre-loaded File Card & Auto-Verified Facts -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Source Document</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    Parsed in ${SOP_DATA.parsedTime}
+                  </span>
+                </div>
+
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3.5">
+                  <div class="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm font-semibold text-slate-900 truncate">${SOP_DATA.filename}</p>
+                    <p class="text-xs text-slate-500 mt-0.5">5 Sections detected • ${SOP_DATA.owner}</p>
+                    <div class="flex items-center gap-2 mt-2.5">
+                      <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">PDF / Structured</span>
+                      <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">SOP-FIN-014</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Dropzone Indicator -->
+                <button onclick="showToast('Sample SOP-FIN-014 is pre-loaded for this interactive prototype.', 'indigo')" class="mt-4 w-full border-2 border-dashed border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 rounded-xl p-4 text-center transition-colors group">
+                  <div class="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-indigo-100 text-slate-500 group-hover:text-indigo-600 flex items-center justify-center mx-auto mb-2 transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </div>
+                  <p class="text-xs font-medium text-slate-700">Drop another SOP file here</p>
+                  <p class="text-[11px] text-slate-400 mt-0.5">Supports PDF, DOCX, Markdown, Notion, or Confluence</p>
+                </button>
+              </div>
+
+              <!-- Auto-Verified Facts -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                  <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Auto-Verified Facts</h2>
+                  <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">3 Facts</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mb-3">Resolved automatically from the document—no interview questions needed.</p>
+                <div class="flex flex-wrap gap-2">
+                  ${SOP_DATA.verifiedFacts.map(f => `
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-900">
+                      <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span class="font-mono font-semibold text-emerald-800">${f.ref}</span>
+                      <span>${f.text}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Parsed Structure Summary -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 class="text-sm font-semibold text-slate-900">Parsed Structure Summary (5 Sections)</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">${SOP_DATA.id}: ${SOP_DATA.title}</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                  <svg class="w-3.5 h-3.5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  3 Ambiguity Hotspots Flagged
+                </span>
+              </div>
+
+              <div class="divide-y divide-slate-100 my-1 flex-1">
+                ${SOP_DATA.sections.map(sec => `
+                  <div class="py-3">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${sec.code}</span>
+                        <h3 class="text-sm font-semibold text-slate-900">${sec.title}</h3>
+                      </div>
+                      ${sec.hasAmbiguity
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">Interview Target</span>`
+                        : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">Clear</span>`
+                      }
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">${sec.text}</p>
+                    ${sec.hasAmbiguity ? `
+                      <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-800 bg-amber-50/70 px-2.5 py-1 rounded-md border border-amber-200/70">
+                        <span class="font-semibold">Flagged for Process Interview:</span> ${sec.ambiguityNote}
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <p class="text-xs text-slate-500">Estimated Process Interview: <span class="font-medium text-slate-700">~2 minutes (2 rounds, 4 decisions)</span></p>
+                <button onclick="goToStage(2)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                  Start Process Interview &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. STAGE 2: PROCESS INTERVIEW (SPLIT-SCREEN WORKSPACE)
+    // =========================================================================
+
+    function selectOption(qId, optionLabel) {
+      const q = getDecision(qId);
+      q.selectedOption = optionLabel;
+      q.mode = 'option';
+      q.showOverrideInput = false;
+      state.activeSopSection = q.sopSectionId;
+      state.pulseSopSection = false;
+      render();
+    }
+
+    function toggleOverride(qId) {
+      const q = getDecision(qId);
+      q.showOverrideInput = !q.showOverrideInput;
+      if (q.showOverrideInput) {
+        q.mode = 'override';
+      } else if (!q.overrideText.trim()) {
+        q.mode = 'option';
+      }
+      state.activeSopSection = q.sopSectionId;
+      render();
+      if (q.showOverrideInput) {
+        const input = document.getElementById(`override-input-${qId}`);
+        if (input) input.focus();
+      }
+    }
+
+    function updateOverrideText(qId, val) {
+      const q = getDecision(qId);
+      q.overrideText = val;
+      q.mode = val.trim() ? 'override' : 'option';
+      renderRightPaneOnly();
+    }
+
+    function toggleFlagSME(qId) {
+      const q = getDecision(qId);
+      if (q.mode === 'sme') {
+        q.mode = 'option';
+        showToast(`Unflagged ${q.sopRef} — reverted to selected option.`);
+      } else {
+        q.mode = 'sme';
+        q.showOverrideInput = false;
+        showToast(`${q.sopRef} flagged for SME review (mapped to HITL fallback).`, 'amber');
+      }
+      state.activeSopSection = q.sopSectionId;
+      render();
+    }
+
+    function highlightSopSection(sectionId) {
+      state.activeSopSection = sectionId;
+      state.pulseSopSection = true;
+      state.rightTab = 'sop';
+      render();
+      const el = document.getElementById(`sop-section-${sectionId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function switchRound(roundNum) {
+      state.interviewRound = roundNum;
+      state.activeSopSection = roundNum === 1 ? 'sec_3' : 'sec_4';
+      state.pulseSopSection = false;
+      render();
+    }
+
+    function submitCurrentRound() {
+      if (state.interviewRound === 1) {
+        state.round1Submitted = true;
+        state.interviewRound = 2;
+        state.activeSopSection = 'sec_4';
+        state.pulseSopSection = false;
+        render();
+        showToast('Round 1 settled! Advanced to Round 2: Approvals & Escalation.');
+      } else {
+        state.round2Submitted = true;
+        goToStage(3);
+        showToast('Process Interview complete! Reviewing Plan Sign-Off.');
+      }
+    }
+
+    function setRightTab(tab) {
+      state.rightTab = tab;
+      render();
+    }
+
+    function renderRightPaneContent() {
+      if (state.rightTab === 'sop') {
+        return `
+          <div class="p-5 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <span class="text-[11px] font-mono font-semibold text-indigo-600">${SOP_DATA.id}</span>
+                <h3 class="text-sm font-bold text-slate-900">${SOP_DATA.title}</h3>
+              </div>
+              <span class="text-[11px] text-slate-400">Click any § badge to jump</span>
+            </div>
+            ${SOP_DATA.sections.map(sec => {
+              const isHighlighted = state.activeSopSection === sec.id;
+              return `
+                <div id="sop-section-${sec.id}" class="p-4 rounded-xl border transition-all ${
+                  isHighlighted
+                    ? `bg-indigo-50/70 border-indigo-300 ring-2 ring-indigo-100 ${state.pulseSopSection ? 'sop-highlight-pulse' : ''}`
+                    : 'bg-white border-slate-200/80 hover:border-slate-300'
+                }">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-mono font-bold px-1.5 py-0.5 rounded ${isHighlighted ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">${sec.code}</span>
+                      <h4 class="text-sm font-semibold text-slate-900">${sec.title}</h4>
+                    </div>
+                    ${isHighlighted ? `
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse"></span>
+                        Active Clause
+                      </span>
+                    ` : ''}
+                  </div>
+                  <p class="text-xs text-slate-700 leading-relaxed">${sec.text}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (state.rightTab === 'decisions') {
+        const settledCount = state.decisions.filter(d => d.mode !== 'sme').length;
+        const flaggedCount = state.decisions.filter(d => d.mode === 'sme').length;
+        return `
+          <div class="p-5 space-y-5">
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                <p class="text-[11px] font-medium text-emerald-700">Settled</p>
+                <p class="text-lg font-bold text-emerald-900">${settledCount}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
+                <p class="text-[11px] font-medium text-amber-700">Flagged SME</p>
+                <p class="text-lg font-bold text-amber-900">${flaggedCount}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-medium text-slate-500">Total Decisions</p>
+                <p class="text-lg font-bold text-slate-900">${state.decisions.length}</p>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Live Decision Tree</h3>
+              <div class="space-y-2.5">
+                ${state.decisions.map(d => {
+                  const isSme = d.mode === 'sme';
+                  const isOverride = d.mode === 'override' && d.overrideText.trim();
+                  return `
+                    <div class="p-3.5 rounded-xl border ${isSme ? 'bg-amber-50/50 border-amber-200' : 'bg-white border-slate-200'}">
+                      <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${d.sopRef}</span>
+                          <span class="text-xs font-semibold text-slate-900">${d.shortLabel}</span>
+                        </div>
+                        ${isSme
+                          ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Flagged SME</span>`
+                          : isOverride
+                            ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Custom Rule</span>`
+                            : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Settled</span>`
+                        }
+                      </div>
+                      <p class="text-xs ${isSme ? 'text-amber-900 italic' : 'text-slate-600'}">${getDecisionDisplayValue(d)}</p>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Domain Glossary -->
+            <div class="pt-3 border-t border-slate-100">
+              <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Domain Glossary (Extracted)</h3>
+              <div class="rounded-xl border border-slate-200 divide-y divide-slate-100 bg-slate-50/50">
+                ${SOP_DATA.glossary.map(g => `
+                  <div class="p-3">
+                    <p class="text-xs font-semibold text-slate-900">${g.term}</p>
+                    <p class="text-[11px] text-slate-600 mt-0.5">${g.definition}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Tab 3: Agentic Canvas (Preview)
+      const r1Ready = state.round1Submitted || state.interviewRound === 2;
+      return `
+        <div class="p-5 flex flex-col h-full">
+          <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 flex items-center gap-2.5 mb-4">
+            <svg class="w-4 h-4 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <p class="text-xs text-indigo-900"><strong>Live Schematic Preview:</strong> Nodes populate as you complete the Process Interview. Full interactive editing unlocks after Plan Sign-Off.</p>
+          </div>
+
+          <div class="flex-1 rounded-xl border border-slate-200 dot-grid p-5 flex flex-col items-center justify-center gap-3 opacity-90">
+            <div class="w-60 p-2.5 rounded-lg bg-white border border-emerald-300 shadow-xs text-center">
+              <span class="text-[10px] font-bold uppercase text-emerald-600">Trigger • Ready</span>
+              <p class="text-xs font-semibold text-slate-800">Invoice Email / PDF (ap@company.com)</p>
+            </div>
+            <div class="h-4 w-0.5 bg-slate-300"></div>
+            <div class="w-60 p-2.5 rounded-lg bg-white border border-indigo-300 shadow-xs text-center">
+              <span class="text-[10px] font-bold uppercase text-indigo-600">Agent / LLM • Ready</span>
+              <p class="text-xs font-semibold text-slate-800">Extract & Validate Invoice Fields</p>
+            </div>
+            <div class="h-4 w-0.5 bg-slate-300"></div>
+            <div class="grid grid-cols-2 gap-3 w-full max-w-sm">
+              <div class="p-2.5 rounded-lg bg-white border ${r1Ready ? 'border-amber-300' : 'border-dashed border-slate-300 opacity-60'} text-center">
+                <span class="text-[10px] font-bold uppercase ${r1Ready ? 'text-amber-600' : 'text-slate-400'}">HITL Gate</span>
+                <p class="text-xs font-semibold text-slate-800">Missing PO Triage</p>
+              </div>
+              <div class="p-2.5 rounded-lg bg-white border ${state.round2Submitted ? 'border-amber-300' : 'border-dashed border-slate-300 opacity-60'} text-center">
+                <span class="text-[10px] font-bold uppercase ${state.round2Submitted ? 'text-amber-600' : 'text-slate-400'}">HITL Gate</span>
+                <p class="text-xs font-semibold text-slate-800">Approval &gt; $5,000</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRightPaneOnly() {
+      const container = document.getElementById('right-pane-body');
+      if (container) container.innerHTML = renderRightPaneContent();
+    }
+
+    function renderStage2() {
+      const roundQuestions = state.decisions.filter(d => d.round === state.interviewRound);
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0 max-w-[1600px] w-full mx-auto">
+          <!-- Left Pane (52%): Process Interview Chat -->
+          <section class="w-full lg:w-[52%] flex flex-col border-r border-slate-200 bg-slate-50/50">
+            <!-- Round Progress Stepper -->
+            <div class="bg-white border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button onclick="switchRound(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  state.interviewRound === 1
+                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                    : 'text-slate-600 hover:bg-slate-100 border border-transparent'
+                }">
+                  ${state.round1Submitted ? `<svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
+                  Round 1: Intake & Exceptions
+                </button>
+                <span class="text-slate-300">/</span>
+                <button onclick="switchRound(2)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  state.interviewRound === 2
+                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                    : 'text-slate-600 hover:bg-slate-100 border border-transparent'
+                }">
+                  ${state.round2Submitted ? `<svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
+                  Round 2: Approvals & Escalation
+                </button>
+              </div>
+              <span class="text-[11px] font-medium text-slate-400">Process Interview</span>
+            </div>
+
+            <!-- Scrollable Chat Stream -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+              <!-- Silent Fact-Checking Chips -->
+              <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs">
+                <button onclick="state.factsExpanded = !state.factsExpanded; render();" class="w-full flex items-center justify-between text-xs font-medium text-slate-600">
+                  <span class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    3 facts silently verified from SOP-FIN-014
+                  </span>
+                  <svg class="w-4 h-4 text-slate-400 transition-transform ${state.factsExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                ${state.factsExpanded ? `
+                  <div class="mt-2.5 flex flex-wrap gap-2">
+                    ${SOP_DATA.verifiedFacts.map(f => `
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                        <svg class="w-3 h-3 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Verified from SOP ${f.ref}: ${f.text}
+                      </span>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Frontier Round Card -->
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade-up">
+                <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-6 h-6 rounded-md bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 flex items-center justify-center text-xs font-bold">R${state.interviewRound}</span>
+                    <div>
+                      <h2 class="text-sm font-semibold">${state.interviewRound === 1 ? 'Round 1: Intake & Missing Data' : 'Round 2: Approvals & Escalation'}</h2>
+                      <p class="text-[11px] text-slate-400">Recommended defaults are pre-selected. Adjust, override, or flag any item for an SME.</p>
+                    </div>
+                  </div>
+                  <span class="text-xs font-medium text-indigo-300">2 questions</span>
+                </div>
+
+                <div class="divide-y divide-slate-100">
+                  ${roundQuestions.map((q, idx) => {
+                    const isSme = q.mode === 'sme';
+                    const qNum = (state.interviewRound - 1) * 2 + idx + 1;
+                    return `
+                      <div class="p-5 transition-colors ${isSme ? 'bg-amber-50/30' : 'hover:bg-slate-50/40'}">
+                        <!-- Question Header -->
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                          <div class="flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">Q${qNum}</span>
+                            <p class="text-sm font-semibold text-slate-900 leading-snug">${q.question}</p>
+                          </div>
+                          <button onclick="highlightSopSection('${q.sopSectionId}')" title="Highlight clause in Source SOP" class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors">
+                            ${q.sopRef}
+                          </button>
+                        </div>
+
+                        <!-- Selectable Option Cards -->
+                        <div class="space-y-2 pl-7">
+                          ${q.options.map(opt => {
+                            const isSelected = q.mode === 'option' && q.selectedOption === opt.label;
+                            return `
+                              <button onclick="selectOption('${q.id}', '${opt.label.replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 ${
+                                isSelected
+                                  ? 'bg-indigo-50/70 border-indigo-500 text-indigo-950 font-medium ring-1 ring-indigo-500/20'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                              }">
+                                <div class="flex items-center gap-2.5">
+                                  <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                                    isSelected ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300 bg-white'
+                                  }">
+                                    ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+                                  </span>
+                                  <span>${opt.label}</span>
+                                </div>
+                                ${opt.recommended ? `
+                                  <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700">
+                                    ★ Recommended
+                                  </span>
+                                ` : ''}
+                              </button>
+                            `;
+                          }).join('')}
+
+                          <!-- Escape Hatch Controls -->
+                          <div class="pt-1.5 flex flex-wrap items-center gap-2">
+                            <button onclick="toggleOverride('${q.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                              q.showOverrideInput || (q.mode === 'override' && q.overrideText.trim())
+                                ? 'bg-slate-800 text-white border-slate-800'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                            }">
+                              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                              Override / Explain
+                            </button>
+                            <button onclick="toggleFlagSME('${q.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                              isSme
+                                ? 'bg-amber-100 text-amber-900 border-amber-300 font-semibold'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200'
+                            }">
+                              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                              ${isSme ? 'Flagged for SME ✓' : 'Flag for SME'}
+                            </button>
+                          </div>
+
+                          <!-- Custom Override Input -->
+                          ${q.showOverrideInput ? `
+                            <div class="mt-2">
+                              <input id="override-input-${q.id}" type="text" value="${q.overrideText.replace(/"/g, '&quot;')}" oninput="updateOverrideText('${q.id}', this.value)" placeholder="Enter your custom operational rule..." class="w-full px-3 py-2 text-xs rounded-lg border border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                            </div>
+                          ` : ''}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer Action Bar -->
+            <div class="bg-white border-t border-slate-200 px-5 py-3.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-xs text-slate-600">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="font-medium">${roundQuestions.length} of ${roundQuestions.length} answered</span>
+              </div>
+              <button onclick="submitCurrentRound()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                ${state.interviewRound === 1 ? 'Submit Round 1 &rarr;' : 'Complete Interview & Review Plan &rarr;'}
+              </button>
+            </div>
+          </section>
+
+          <!-- Right Pane (48%): Context & Live Artifact -->
+          <aside class="w-full lg:w-[48%] flex flex-col bg-white">
+            <!-- Tabs -->
+            <div class="border-b border-slate-200 px-5 pt-3 flex items-center gap-5">
+              ${[
+                { id: 'sop', label: 'Source SOP' },
+                { id: 'decisions', label: 'Decision Log', badge: state.decisions.filter(d => d.mode === 'sme').length ? `${state.decisions.filter(d => d.mode === 'sme').length} SME` : '4/4' },
+                { id: 'preview', label: 'Agentic Canvas (Preview)' }
+              ].map(t => `
+                <button onclick="setRightTab('${t.id}')" class="pb-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+                  state.rightTab === t.id
+                    ? 'border-indigo-600 text-indigo-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }">
+                  ${t.label}
+                  ${t.badge ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${t.badge.includes('SME') ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">${t.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Tab Content -->
+            <div id="right-pane-body" class="flex-1 overflow-y-auto">
+              ${renderRightPaneContent()}
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. STAGE 3: PLAN SIGN-OFF GATE
+    // =========================================================================
+
+    function renderStage3() {
+      const q1 = getDecision('q1');
+      const q2 = getDecision('q2');
+      const q3 = getDecision('q3');
+      const q4 = getDecision('q4');
+      const smeFlags = state.decisions.filter(d => d.mode === 'sme');
+
+      return `
+        <div class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-10 animate-fade-up">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-5 border-b border-slate-200 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 text-[11px] font-medium border border-indigo-400/30 mb-1.5">
+                  Executive Workflow Sign-Off • Ready to Build
+                </div>
+                <h1 class="text-xl font-bold tracking-tight">Workflow Sign-Off: AP Invoice Triage & Approval</h1>
+                <p class="text-xs text-slate-400 mt-0.5">Dynamically compiled from ${SOP_DATA.id} and your 4 Process Interview decisions.</p>
+              </div>
+              <span class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-emerald-400 self-start sm:self-center">7 Canvas Nodes</span>
+            </div>
+
+            <!-- Structured Summary Grid -->
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+              <!-- Triggers & Ingestion -->
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Triggers & Ingestion</h2>
+                </div>
+                <ul class="space-y-1.5 text-xs text-slate-600">
+                  <li><strong class="text-slate-900">Intake Trigger:</strong> Email / PDF received at <code class="bg-white px-1 py-0.5 rounded border border-slate-200">ap@company.com</code> (§1.0)</li>
+                  <li><strong class="text-slate-900">Extraction & Lookup:</strong> OCR parsing + NetSuite PO validation (§2.1)</li>
+                </ul>
+              </div>
+
+              <!-- Autonomy Boundaries -->
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Autonomy Boundaries</h2>
+                </div>
+                <ul class="space-y-1.5 text-xs text-slate-600">
+                  <li><strong class="text-slate-900">Auto-Approve Variance:</strong> ${getDecisionDisplayValue(q2)} (§3.2)</li>
+                  <li><strong class="text-slate-900">ERP Posting:</strong> Auto-post matched vouchers ≤ $5,000 to NetSuite ERP (§2.1)</li>
+                </ul>
+              </div>
+
+              <!-- Human Approval Gates -->
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Human Approval Gates</h2>
+                </div>
+                <ul class="space-y-1.5 text-xs text-slate-600">
+                  <li><strong class="text-slate-900">High-Value (&gt; $5,000):</strong> ${getDecisionDisplayValue(q3)} (§4.1)</li>
+                  <li><strong class="text-slate-900">Missing PO Triage:</strong> ${getDecisionDisplayValue(q1)} (§3.1)</li>
+                </ul>
+              </div>
+
+              <!-- Exception & Escalation Paths -->
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Exception & Escalation Paths</h2>
+                </div>
+                <ul class="space-y-1.5 text-xs text-slate-600">
+                  <li><strong class="text-slate-900">24h Approver Timeout:</strong> ${getDecisionDisplayValue(q4)} (§4.3)</li>
+                  <li><strong class="text-slate-900">Tier-1 Vendors (&gt;$50k):</strong> Prioritized in exception queues (§4.2)</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- SME Flags Banner -->
+            <div class="px-6 pb-6">
+              ${smeFlags.length > 0 ? `
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200">
+                  <div class="flex items-center gap-2 mb-1.5">
+                    <svg class="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <h3 class="text-xs font-bold text-amber-900">${smeFlags.length} Flagged SME Assumption${smeFlags.length > 1 ? 's' : ''} (Mapped to HITL Fallbacks)</h3>
+                  </div>
+                  <ul class="list-disc list-inside text-xs text-amber-800 space-y-1">
+                    ${smeFlags.map(f => `<li><strong>${f.sopRef} (${f.shortLabel}):</strong> Routed to manual AP review until SME confirms rule.</li>`).join('')}
+                  </ul>
+                </div>
+              ` : `
+                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-900">
+                  <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>0 open SME flags:</strong> All 4 Process Interview decisions are settled and ready to build on the Agentic Canvas.</span>
+                </div>
+              `}
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <button onclick="goToStage(2)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors">
+                &larr; Back to Process Interview
+              </button>
+              <button onclick="goToStage(4); showToast('Agentic Canvas built from your Process Interview!', 'emerald');" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                Approve & Build Canvas &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. STAGE 4: AGENTIC WORKFLOW CANVAS + NODE INSPECTOR
+    // =========================================================================
+
+    function getCanvasNodes() {
+      const q1 = getDecision('q1');
+      const q2 = getDecision('q2');
+      const q3 = getDecision('q3');
+      const q4 = getDecision('q4');
+
+      const baseNodes = [
+        {
+          id: 'node_1',
+          type: 'Trigger',
+          color: 'emerald',
+          title: 'Invoice Email / PDF Received',
+          subtitle: 'ap@company.com',
+          x: 40, y: 185,
+          sopRef: '§1.0',
+          sopText: SOP_DATA.sections[0].text,
+          decisionRef: 'Auto-Verified Intake (§1.0)',
+          decisionValue: 'Monitor ap@company.com for PDF invoice attachments',
+          config: { Source: 'Email Webhook (ap@company.com)', Filter: 'PDF Attachment Required', Mode: 'Event-Driven' },
+          quickTweaks: ['Filter only approved vendor domains', 'Add retry 3x on ERP timeout']
+        },
+        {
+          id: 'node_2',
+          type: 'Agent / LLM',
+          color: 'indigo',
+          title: 'Extract & Validate Invoice Fields',
+          subtitle: 'OCR + NetSuite PO Lookup',
+          x: 290, y: 185,
+          sopRef: '§2.1',
+          sopText: SOP_DATA.sections[1].text,
+          decisionRef: 'Auto-Verified Fact (§2.1)',
+          decisionValue: 'ERP: NetSuite — Extract vendor, PO#, line items & total',
+          config: { Model: 'LLM Document Extractor', ERP: 'NetSuite REST API', Fields: 'Vendor, PO#, Line Items, Total' },
+          quickTweaks: ['Add retry 3x on ERP timeout', 'Flag scanned PDFs < 90% confidence']
+        },
+        {
+          id: 'node_3',
+          type: 'Deterministic',
+          color: 'blue',
+          title: '3-Way Match & Variance Check',
+          subtitle: getDecisionDisplayValue(q2),
+          x: 540, y: 185,
+          sopRef: '§3.2',
+          sopText: SOP_DATA.sections[2].text,
+          decisionRef: `${q2.roundLabel} (${q2.shortLabel})`,
+          decisionValue: getDecisionDisplayValue(q2),
+          smeFlag: q2.mode === 'sme',
+          config: { MatchType: 'Invoice + PO + Goods Receipt', Tolerance: getDecisionDisplayValue(q2), ERP: 'NetSuite' },
+          quickTweaks: ['Lower auto-approval to $2,000', 'Add retry 3x on ERP timeout']
+        },
+        {
+          id: 'node_4',
+          type: 'HITL Gate',
+          color: 'amber',
+          title: 'Missing PO Triage',
+          subtitle: getDecisionDisplayValue(q1),
+          x: 540, y: 390,
+          sopRef: '§3.1',
+          sopText: SOP_DATA.sections[2].text,
+          decisionRef: `${q1.roundLabel} (${q1.shortLabel})`,
+          decisionValue: getDecisionDisplayValue(q1),
+          smeFlag: q1.mode === 'sme',
+          config: { Action: getDecisionDisplayValue(q1), Trigger: 'PO Number Missing / Invalid', Queue: '#ap-triage' },
+          quickTweaks: ['Switch notification to Email', 'Lower auto-approval to $2,000']
+        },
+        {
+          id: 'node_5',
+          type: 'HITL Gate',
+          color: 'amber',
+          title: 'High-Value Approval > $5,000',
+          subtitle: getDecisionDisplayValue(q3),
+          x: 800, y: 65,
+          sopRef: '§4.1',
+          sopText: SOP_DATA.sections[3].text,
+          decisionRef: `${q3.roundLabel} (${q3.shortLabel})`,
+          decisionValue: getDecisionDisplayValue(q3),
+          smeFlag: q3.mode === 'sme',
+          config: { Threshold: '> $5,000', Channel: getDecisionDisplayValue(q3), Approver: 'Cost Center Owner' },
+          quickTweaks: ['Lower auto-approval to $2,000', 'Switch notification to Email', 'Add retry 3x on ERP timeout']
+        },
+        {
+          id: 'node_6',
+          type: 'Exception',
+          color: 'rose',
+          title: '24h SLA Timeout Escalation',
+          subtitle: getDecisionDisplayValue(q4),
+          x: 800, y: 390,
+          sopRef: '§4.3',
+          sopText: SOP_DATA.sections[4].text,
+          decisionRef: `${q4.roundLabel} (${q4.shortLabel})`,
+          decisionValue: getDecisionDisplayValue(q4),
+          smeFlag: q4.mode === 'sme',
+          config: { SLA: '24 Hours', Fallback: getDecisionDisplayValue(q4), Priority: 'High (Tier-1 First)' },
+          quickTweaks: ['Switch notification to Email', 'Reduce SLA timeout to 12 hours']
+        },
+        {
+          id: 'node_7',
+          type: 'Deterministic',
+          color: 'blue',
+          title: 'Post Approved Voucher to NetSuite',
+          subtitle: 'NetSuite ERP Voucher Sync',
+          x: 800, y: 225,
+          sopRef: '§2.1 & §4.1',
+          sopText: SOP_DATA.sections[1].text,
+          decisionRef: 'Final Settlement Step',
+          decisionValue: 'Post matched & approved invoice voucher to NetSuite ERP',
+          config: { Connector: 'NetSuite ERP', Action: 'POST /vendorBill', AuditLog: 'Immutable Trail Enabled' },
+          quickTweaks: ['Add retry 3x on ERP timeout', 'Switch notification to Email']
+        }
+      ];
+
+      // Apply live overrides from Chat Tweaks
+      return baseNodes.map(n => {
+        const ov = state.nodeOverrides[n.id];
+        if (!ov) return n;
+        return {
+          ...n,
+          title: ov.title || n.title,
+          subtitle: ov.subtitle || n.subtitle,
+          config: { ...n.config, ...(ov.configPatch || {}) }
+        };
+      });
+    }
+
+    function selectCanvasNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      render();
+    }
+
+    function adjustZoom(delta) {
+      if (delta === 0) {
+        state.canvasZoom = 1;
+      } else {
+        state.canvasZoom = Math.min(1.25, Math.max(0.7, +(state.canvasZoom + delta).toFixed(2)));
+      }
+      render();
+    }
+
+    function applyNodeTweak(nodeId, tweakText) {
+      const text = (tweakText || '').trim();
+      if (!text) return;
+
+      if (!state.nodeTweaks[nodeId]) state.nodeTweaks[nodeId] = [];
+      state.nodeTweaks[nodeId].push({ text, time: 'Just now' });
+
+      // Mutate live node configuration based on tweak content
+      if (!state.nodeOverrides[nodeId]) state.nodeOverrides[nodeId] = { configPatch: {} };
+      const ov = state.nodeOverrides[nodeId];
+      const lower = text.toLowerCase();
+
+      if (lower.includes('$2,000') || lower.includes('2000')) {
+        ov.configPatch['Threshold'] = '> $2,000 (Updated)';
+        if (nodeId === 'node_5') ov.title = 'High-Value Approval > $2,000';
+      } else if (lower.includes('email')) {
+        ov.configPatch['Channel'] = 'Email Notification (Updated)';
+        ov.subtitle = 'Email Notification (Updated)';
+      } else if (lower.includes('retry 3x')) {
+        ov.configPatch['RetryPolicy'] = 'Retry 3x with exponential backoff';
+      } else {
+        ov.configPatch['CustomRule'] = text;
+      }
+
+      state.chatInput = '';
+      render();
+      showToast(`Node updated: "${text}"`, 'emerald');
+    }
+
+    function renderStage4() {
+      const nodes = getCanvasNodes();
+      const selectedNode = nodes.find(n => n.id === state.selectedNodeId) || nodes[0];
+      const tweaks = state.nodeTweaks[selectedNode.id] || [];
+
+      const colorStyles = {
+        emerald: { border: 'border-emerald-300', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' },
+        indigo: { border: 'border-indigo-300', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500' },
+        blue: { border: 'border-blue-300', badge: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' },
+        amber: { border: 'border-amber-300', badge: 'bg-amber-50 text-amber-800 border-amber-200', dot: 'bg-amber-500' },
+        rose: { border: 'border-rose-300', badge: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' }
+      };
+
+      const edges = [
+        { from: 'node_1', to: 'node_2', dashed: false },
+        { from: 'node_2', to: 'node_3', dashed: false },
+        { from: 'node_2', to: 'node_4', dashed: true, color: '#F59E0B' },
+        { from: 'node_3', to: 'node_5', dashed: true, color: '#F59E0B' },
+        { from: 'node_3', to: 'node_7', dashed: false },
+        { from: 'node_5', to: 'node_7', dashed: false },
+        { from: 'node_4', to: 'node_6', dashed: true, color: '#E11D48' },
+        { from: 'node_5', to: 'node_6', dashed: true, color: '#E11D48', rightLoop: true }
+      ];
+
+      function getBezierPath(e) {
+        const n1 = nodes.find(n => n.id === e.from);
+        const n2 = nodes.find(n => n.id === e.to);
+        const w = 215, h = 88;
+
+        if (e.rightLoop) {
+          const x1 = n1.x + w, y1 = n1.y + h / 2;
+          const x2 = n2.x + w, y2 = n2.y + h / 2;
+          return `M ${x1} ${y1} C ${x1 + 55} ${y1}, ${x2 + 55} ${y2}, ${x2} ${y2}`;
+        }
+
+        if (n1.x === n2.x) {
+          const x1 = n1.x + w / 2, y1 = n1.y + h;
+          const x2 = n2.x + w / 2, y2 = n2.y;
+          const cy = (y1 + y2) / 2;
+          return `M ${x1} ${y1} C ${x1} ${cy}, ${x2} ${cy}, ${x2} ${y2}`;
+        }
+
+        const x1 = n1.x + w, y1 = n1.y + h / 2;
+        const x2 = n2.x, y2 = n2.y + h / 2;
+        const cx = (x1 + x2) / 2;
+        return `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+      }
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+          <!-- Left (~70%): Interactive Visual Node Canvas -->
+          <section class="w-full lg:w-[68%] xl:w-[70%] relative flex flex-col dot-grid border-r border-slate-200 min-h-[540px] overflow-hidden">
+            <!-- Top Canvas Toolbar & Legend -->
+            <div class="z-10 m-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div class="pointer-events-auto bg-white/95 backdrop-blur border border-slate-200 rounded-xl px-3 py-2 shadow-sm flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Trigger</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Agent/LLM</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-500"></span>Deterministic</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>HITL Gate</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 border-t-2 border-dashed border-rose-500"></span>Exception</span>
+              </div>
+
+              <!-- Zoom Controls -->
+              <div class="pointer-events-auto bg-white/95 backdrop-blur border border-slate-200 rounded-xl p-1 shadow-sm flex items-center gap-1">
+                <button onclick="adjustZoom(-0.1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center" title="Zoom Out">-</button>
+                <span class="text-[11px] font-mono font-medium text-slate-600 px-1.5">${Math.round(state.canvasZoom * 100)}%</span>
+                <button onclick="adjustZoom(0.1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center" title="Zoom In">+</button>
+                <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+                <button onclick="adjustZoom(0)" class="px-2 h-7 rounded-lg hover:bg-slate-100 text-[11px] font-medium text-slate-600">Fit</button>
+              </div>
+            </div>
+
+            <!-- Scrollable Graph Viewport -->
+            <div class="flex-1 overflow-auto p-4">
+              <div class="relative origin-top-left transition-transform duration-150" style="width: 1090px; height: 530px; transform: scale(${state.canvasZoom});">
+                <!-- SVG Bezier Edges -->
+                <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1090 530">
+                  <defs>
+                    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8" />
+                    </marker>
+                    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B" />
+                    </marker>
+                    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                    </marker>
+                  </defs>
+                  ${edges.map(e => {
+                    const stroke = e.color || '#94A3B8';
+                    const marker = e.color === '#F59E0B' ? 'url(#arrow-amber)' : e.color === '#E11D48' ? 'url(#arrow-rose)' : 'url(#arrow-slate)';
+                    return `
+                      <path d="${getBezierPath(e)}" fill="none" stroke="${stroke}" stroke-width="2" ${e.dashed ? 'stroke-dasharray="6 4"' : ''} marker-end="${marker}" />
+                    `;
+                  }).join('')}
+                </svg>
+
+                <!-- HTML Nodes -->
+                ${nodes.map(n => {
+                  const cs = colorStyles[n.color];
+                  const isSelected = selectedNode.id === n.id;
+                  const nodeTweakCount = (state.nodeTweaks[n.id] || []).length;
+                  return `
+                    <button onclick="selectCanvasNode('${n.id}')" style="left: ${n.x}px; top: ${n.y}px; width: 215px;" class="absolute text-left bg-white rounded-xl border-2 p-3 shadow-sm hover:shadow-md transition-all ${cs.border} ${isSelected ? 'node-selected z-20' : 'z-10'}">
+                      <div class="flex items-center justify-between gap-1 mb-1.5">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border ${cs.badge}">
+                          <span class="w-1.5 h-1.5 rounded-full ${cs.dot}"></span>
+                          ${n.type}
+                        </span>
+                        <span class="text-[10px] font-mono text-slate-400">${n.sopRef}</span>
+                      </div>
+                      <p class="text-xs font-bold text-slate-900 truncate">${n.title}</p>
+                      <p class="text-[11px] text-slate-500 truncate mt-0.5">${n.subtitle}</p>
+                      ${n.smeFlag ? `
+                        <div class="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">
+                          ⚠ SME Review Needed
+                        </div>
+                      ` : ''}
+                      ${nodeTweakCount > 0 ? `
+                        <div class="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-semibold">
+                          ✦ ${nodeTweakCount} Live Update${nodeTweakCount > 1 ? 's' : ''}
+                        </div>
+                      ` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Right (~30%): Node Inspector & Bidirectional Traceability -->
+          <aside class="w-full lg:w-[32%] xl:w-[30%] bg-white flex flex-col border-t lg:border-t-0 border-slate-200">
+            <!-- Inspector Header -->
+            <div class="p-5 border-b border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase border ${colorStyles[selectedNode.color].badge}">
+                  ${selectedNode.type}
+                </span>
+                <span class="text-xs font-mono text-slate-400">${selectedNode.id}</span>
+              </div>
+              <h2 class="text-base font-bold text-slate-900">${selectedNode.title}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">${selectedNode.subtitle}</p>
+            </div>
+
+            <!-- Inspector Scrollable Body -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-5">
+              <!-- Live Configuration -->
+              <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Live Configuration</h3>
+                <div class="rounded-xl border border-slate-200 divide-y divide-slate-100 bg-slate-50/50">
+                  ${Object.entries(selectedNode.config).map(([k, v]) => `
+                    <div class="px-3 py-2 flex items-start justify-between gap-3 text-xs">
+                      <span class="text-slate-500 font-medium shrink-0">${k}</span>
+                      <span class="text-slate-900 font-medium text-right">${v}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- Confirmation Log for Applied Tweaks -->
+              ${tweaks.length > 0 ? `
+                <div>
+                  <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">Applied Chat Updates</h3>
+                  <div class="space-y-1.5">
+                    ${tweaks.map(tw => `
+                      <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+                        <span>✓ ${tw.text}</span>
+                        <span class="text-[10px] text-emerald-600 shrink-0">${tw.time}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Bidirectional Traceability -->
+              <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Bidirectional Traceability</h3>
+                <div class="space-y-2.5">
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[11px] font-semibold text-slate-700">Source SOP Clause</span>
+                      <span class="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">${selectedNode.sopRef}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">"${selectedNode.sopText}"</p>
+                  </div>
+
+                  <div class="p-3 rounded-xl bg-indigo-50/50 border border-indigo-200/80">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[11px] font-semibold text-indigo-900">Process Interview Decision</span>
+                      <span class="text-[10px] font-semibold text-indigo-700">${selectedNode.decisionRef}</span>
+                    </div>
+                    <p class="text-xs text-indigo-950 font-medium">${selectedNode.decisionValue}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Edit Node via Chat -->
+            <div class="p-4 border-t border-slate-200 bg-slate-50/80">
+              <p class="text-[11px] font-semibold text-slate-700 mb-2">Edit Node via Chat</p>
+              <div class="flex flex-wrap gap-1.5 mb-2.5">
+                ${selectedNode.quickTweaks.map(qt => `
+                  <button onclick="applyNodeTweak('${selectedNode.id}', '${qt.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-[11px] font-medium text-slate-700 hover:text-indigo-700 transition-colors">
+                    + ${qt}
+                  </button>
+                `).join('')}
+              </div>
+              <form onsubmit="event.preventDefault(); applyNodeTweak('${selectedNode.id}', document.getElementById('node-chat-input').value);" class="flex items-center gap-2">
+                <input id="node-chat-input" type="text" value="${state.chatInput}" oninput="state.chatInput = this.value" placeholder="Ask agent to update this node..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
+                  Apply
+                </button>
+              </form>
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. MAIN RENDER LOOP
+    // =========================================================================
+
+    function render() {
+      renderStepper();
+      const root = document.getElementById('app-root');
+      if (state.stage === 1) root.innerHTML = renderStage1();
+      else if (state.stage === 2) root.innerHTML = renderStage2();
+      else if (state.stage === 3) root.innerHTML = renderStage3();
+      else if (state.stage === 4) root.innerHTML = renderStage4();
+    }
+
+    render();
+  </script>
+</body>
+</html>
