@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowCraft — Fund Accounting Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#FAF9F6',
+            sidebar: '#F4F3EE',
+            ink: '#18181B',
+            stoneMuted: '#6B6A65',
+            hairline: '#E5E3DC',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #FAF9F6;
+      color: #18181B;
+    }
+    .dot-grid {
+      background-color: #FAF9F6;
+      background-image: radial-gradient(#D6D3C9 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6D3C9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A8A59C;
+    }
+    .node-selected {
+      box-shadow: 0 0 0 2px #18181B, 0 10px 20px -5px rgba(24, 24, 27, 0.12);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+    @keyframes clausePulse {
+      0% { background-color: #FEF9C3; border-color: #CA8A04; }
+      100% { background-color: #F4F3EE; border-color: #18181B; }
+    }
+    .clause-highlight-pulse {
+      animation: clausePulse 1.1s ease-out forwards;
+    }
+    @keyframes synthPulse {
+      0% { background-color: #DCFCE7; border-color: #16A34A; }
+      100% { background-color: #ECFDF3; border-color: #86EFAC; }
+    }
+    .synth-highlight-pulse {
+      animation: synthPulse 1.2s ease-out forwards;
+    }
+    @keyframes simPulse {
+      0% { box-shadow: 0 0 0 0 rgba(22, 101, 52, 0.45); transform: scale(1); }
+      50% { box-shadow: 0 0 0 8px rgba(22, 101, 52, 0); transform: scale(1.02); }
+      100% { box-shadow: 0 0 0 0 rgba(22, 101, 52, 0); transform: scale(1); }
+    }
+    .sim-active-node {
+      animation: simPulse 0.8s ease-out;
+      border-color: #166534 !important;
+      box-shadow: 0 0 0 2px #166534;
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex antialiased selection:bg-[#18181B] selection:text-white">
+
+  <!-- Persistent Left Sidebar (248px) -->
+  <aside id="left-sidebar" class="w-[248px] shrink-0 bg-[#F4F3EE] border-r border-[#E5E3DC] flex flex-col h-full select-none">
+    <!-- Rendered dynamically -->
+  </aside>
+
+  <!-- Main Workspace Area -->
+  <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#FAF9F6]">
+    <!-- Top Header Bar -->
+    <header id="top-header" class="h-14 shrink-0 bg-[#FFFFFF] border-b border-[#E5E3DC] px-5 flex items-center justify-between gap-3">
+      <!-- Rendered dynamically -->
+    </header>
+
+    <!-- Main View Container -->
+    <main id="app-root" class="flex-1 flex flex-col min-h-0 overflow-y-auto">
+      <!-- Rendered dynamically -->
+    </main>
+  </div>
+
+  <!-- Working Checklist Transition Overlay -->
+  <div id="working-overlay" class="hidden fixed inset-0 z-50 bg-[#18181B]/35 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-[#E5E3DC] shadow-xl max-w-md w-full p-6 animate-fade-up">
+      <div class="flex items-center gap-2.5 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-[#18181B] text-white flex items-center justify-center">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+        </div>
+        <div>
+          <h3 id="working-title" class="text-sm font-semibold text-[#18181B]">Working...</h3>
+          <p class="text-xs text-[#6B6A65]">Preparing Fund Accounting context</p>
+        </div>
+      </div>
+      <div id="working-steps" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Universal Modal Container (Blueprint Export / Send to Colleague / Add Knowledge Rule) -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-[#18181B]/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div id="modal-panel" class="bg-white rounded-2xl border border-[#E5E3DC] shadow-2xl max-w-2xl w-full overflow-hidden animate-fade-up">
+      <!-- Rendered dynamically -->
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DOMAIN DATA: ASSET SERVICING — FUND ACCOUNTING
+    // =========================================================================
+
+    const COLLEAGUE_TEAMS = [
+      'Valuation Committee',
+      'Custody Ops',
+      'Fund Controller',
+      'Client Service'
+    ];
+
+    const SOP_DATA = {
+      id: 'SOP-FA-028',
+      filename: 'SOP-FA-028_Daily_NAV_Pricing_Breaks.pdf',
+      title: 'Daily NAV Pricing & Breaks',
+      owner: 'Fund Accounting Operations',
+      parsedTime: '1.1s',
+      verifiedFacts: [
+        { ref: '§1.1', text: 'Daily NAV Valuation Cutoff: 5:00 PM EST' },
+        { ref: '§4.1', text: 'Four-Eyes Independent Sign-Off Required Before Strike' },
+        { ref: '§5.1', text: 'Client NAV Release Deadline: 6:00 PM EST' }
+      ],
+      sections: [
+        {
+          id: 'sec_1', code: '§1', title: 'Daily NAV Cutoff & Scope',
+          text: '§1.1: At 5:00 PM EST, Fund Accounting initiates the daily NAV cycle in SimCorp across covered fund structures. Pricing feeds must arrive by 4:30 PM EST to meet the 6:00 PM EST client release deadline.',
+          hasHotspot: true
+        },
+        {
+          id: 'sec_2', code: '§2', title: 'Pricing Feed & Stale Prices',
+          text: '§2.1: Load end-of-day security prices from Bloomberg Pricing Feed. §2.2: Flag any security showing a stale price or price move exceeding 2% for analyst review and secondary valuation check.',
+          hasHotspot: true
+        },
+        {
+          id: 'sec_3', code: '§3', title: 'Cash & Position Break Triage',
+          text: '§3.1: Reconcile SimCorp positions and cash against Global Custody Hub. Immaterial breaks may be parked for T+1 follow-up; material breaks above tolerance require escalation.',
+          hasHotspot: true
+        },
+        {
+          id: 'sec_4', code: '§4', title: 'Four-Eyes Review & Sign-Off',
+          text: '§4.1: All daily NAV calculations require independent Four-Eyes (Maker-Checker) review prior to strike. Pending sign-offs approaching 5:30 PM EST must escalate immediately.',
+          hasHotspot: false
+        },
+        {
+          id: 'sec_5', code: '§5', title: 'Client Delivery & EOD Logging',
+          text: '§5.1: Log all daily exceptions in the EOD NAV Tracker and release approved NAV notices to Transfer Agency and clients by 6:00 PM EST.',
+          hasHotspot: true
+        }
+      ]
+    };
+
+    const PROBLEM_DATA = {
+      id: 'DRAFT-FA-001',
+      title: 'Month-End Fee Accruals',
+      fullTitle: 'Automated Fund Fee & Accrual Oversight',
+      owner: 'Fund Accounting & Fee Billing',
+      defaultProblem: 'Month-end management and performance fee accruals across multi-share-class funds take 3 fund accountants two full days to verify because investor side-letter fee discounts live in PDFs, high-water marks (HWM) are tracked in spreadsheets, and late redemptions force manual NAV reruns.',
+      patterns: [
+        { id: 'triage', label: 'Triage & Route', trigger: 'Exception Feed Received' },
+        { id: 'approval', label: 'Multi-Step Approval', trigger: 'Accrual Ready for Four-Eyes' },
+        { id: 'recon', label: 'Data Reconciliation', trigger: 'Month-End NAV Ledger Cutoff (T-0)' },
+        { id: 'cutoff', label: 'Cutoff Monitoring', trigger: '4 Hours Before Month-End Lock' }
+      ],
+      attachments: [
+        { name: 'Q3_Side_Letters_Summary.pdf', size: '240 KB', type: 'PDF' },
+        { name: 'HWM_Accrual_Workpaper.xlsx', size: '82 KB', type: 'Excel' }
+      ]
+    };
+
+    function createSopRounds() {
+      return [
+        {
+          num: 1, title: 'Scope, Fund Coverage & Daily Cutoff', short: 'Scope & Cutoff',
+          questions: [
+            {
+              id: 'sq1', sopRef: '§1', sopSectionId: 'sec_1', shortLabel: 'Fund Structure Coverage',
+              question: 'Which fund structures are covered by this Daily NAV workflow?',
+              options: [
+                { label: 'UCITS & Mutual Funds only (daily dealing)', recommended: true },
+                { label: 'All Funds including Alternative & Hedge Funds', recommended: false },
+                { label: 'Flagship Institutional Mandates only', recommended: false }
+              ],
+              selected: 'UCITS & Mutual Funds only (daily dealing)',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'sq2', sopRef: '§1', sopSectionId: 'sec_1', shortLabel: 'Late Bloomberg Feed Rule',
+              question: 'If Bloomberg Pricing Feed is delayed past 4:30 PM EST, what should happen?',
+              options: [
+                { label: 'Alert Fund Accounting Desk & switch to backup pricing source (LSEG)', recommended: true },
+                { label: 'Wait until 4:50 PM EST, then escalate to Fund Controller', recommended: false },
+                { label: 'Carry forward prior close prices automatically', recommended: false }
+              ],
+              selected: 'Alert Fund Accounting Desk & switch to backup pricing source (LSEG)',
+              mode: 'option', customText: '', colleagueTeam: 'Valuation Committee'
+            }
+          ]
+        },
+        {
+          num: 2, title: 'Company Vocabulary & System Mapping', short: 'Vocabulary & Systems',
+          isVocabRound: true,
+          questions: [
+            {
+              id: 'sq3', sopRef: '§3', sopSectionId: 'sec_3', shortLabel: 'Term: "park the break"',
+              isTermCheck: true, termPhrase: 'park the break',
+              question: 'In §3.1, you wrote "park the break". Which company action does this mean?',
+              options: [
+                { label: 'Hold NAV & Log Exception in SimCorp (carry to T+1 review)', recommended: true },
+                { label: 'Cancel Trade Entry in SimCorp', recommended: false },
+                { label: 'Post temporary cash suspense entry until settled', recommended: false }
+              ],
+              selected: 'Hold NAV & Log Exception in SimCorp (carry to T+1 review)',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'sq4', sopRef: '§2', sopSectionId: 'sec_2', shortLabel: 'Term: "stale price"',
+              isTermCheck: true, termPhrase: 'stale price',
+              question: 'In §2.2, what counts as a "stale price" for this workflow?',
+              options: [
+                { label: 'Price unchanged for 3+ business days in Bloomberg', recommended: true },
+                { label: 'Missing price for 1 business day', recommended: false },
+                { label: 'Price unchanged for 5+ business days (fixed income standard)', recommended: false }
+              ],
+              selected: 'Price unchanged for 3+ business days in Bloomberg',
+              mode: 'option', customText: '', colleagueTeam: 'Valuation Committee'
+            }
+          ]
+        },
+        {
+          num: 3, title: 'Tolerance Thresholds & Cross-SOP Alignment', short: 'Thresholds & Alignment',
+          crossSopNote: {
+            title: 'Cross-SOP Note · NAV Variance Threshold',
+            body: 'SOP-FA-011 uses a 50 bps NAV variance threshold, while Alternative Funds often use 100 bps. Keep 50 bps across all funds or allow a 100 bps local nuance for Alternatives?'
+          },
+          questions: [
+            {
+              id: 'sq5', sopRef: '§3', sopSectionId: 'sec_3', shortLabel: 'NAV Variance Threshold',
+              question: 'How should the NAV variance threshold be configured across funds?',
+              options: [
+                { label: 'Keep 50 bps standard across all funds (aligns with SOP-FA-011)', recommended: true },
+                { label: 'Allow 100 bps local nuance for Alternative Funds', recommended: false },
+                { label: 'Use stricter 25 bps threshold for flagship institutional funds', recommended: false }
+              ],
+              selected: 'Keep 50 bps standard across all funds (aligns with SOP-FA-011)',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'sq6', sopRef: '§3', sopSectionId: 'sec_3', shortLabel: 'Minor Cash Break Rule',
+              question: 'How should minor cash breaks under $500 be handled?',
+              options: [
+                { label: 'Auto-clear and log in daily audit trail without blocking NAV', recommended: true },
+                { label: 'Require Fund Accountant review before clearing', recommended: false },
+                { label: 'Hold in Reconciliation Workbench for weekly batch review', recommended: false }
+              ],
+              selected: 'Auto-clear and log in daily audit trail without blocking NAV',
+              mode: 'option', customText: '', colleagueTeam: 'Custody Ops'
+            }
+          ]
+        },
+        {
+          num: 4, title: 'Cash & Position Break Triage', short: 'Break Triage',
+          questions: [
+            {
+              id: 'sq7', sopRef: '§3', sopSectionId: 'sec_3', shortLabel: 'Position Mismatch Check',
+              question: 'When Global Custody Hub shows a position mismatch, what should the AI do first?',
+              options: [
+                { label: 'Check unsettled trades & pending settlements first before alerting Custody Ops', recommended: true },
+                { label: 'Alert Custody Ops immediately for every position difference', recommended: false },
+                { label: 'Route straight to Senior Fund Accountant', recommended: false }
+              ],
+              selected: 'Check unsettled trades & pending settlements first before alerting Custody Ops',
+              mode: 'option', customText: '', colleagueTeam: 'Custody Ops'
+            },
+            {
+              id: 'sq8', sopRef: '§3', sopSectionId: 'sec_3', shortLabel: 'Unconfirmed Corporate Actions',
+              question: 'How should unconfirmed corporate actions (dividends/splits) near cutoff be handled?',
+              options: [
+                { label: 'Flag as high-priority break & request Custody Ops confirmation by 5:15 PM', recommended: true },
+                { label: 'Accrue estimated amount based on Bloomberg announcement', recommended: false },
+                { label: 'Exclude from today\'s NAV and adjust on T+1', recommended: false }
+              ],
+              selected: 'Flag as high-priority break & request Custody Ops confirmation by 5:15 PM',
+              mode: 'option', customText: '', colleagueTeam: 'Custody Ops'
+            }
+          ]
+        },
+        {
+          num: 5, title: 'Pricing Exceptions & Valuation Escalation', short: 'Valuation Escalation',
+          questions: [
+            {
+              id: 'sq9', sopRef: '§2', sopSectionId: 'sec_2', shortLabel: 'Illiquid Bond Stale Prices',
+              question: 'For illiquid bonds with stale prices, how should pricing be resolved?',
+              options: [
+                { label: 'Pull secondary vendor pricing automatically, then route to Valuation Committee if >2% diff', recommended: true },
+                { label: 'Route straight to Valuation Committee for manual fair-value mark', recommended: false },
+                { label: 'Use broker quote email if available', recommended: false }
+              ],
+              selected: 'Pull secondary vendor pricing automatically, then route to Valuation Committee if >2% diff',
+              mode: 'option', customText: '', colleagueTeam: 'Valuation Committee'
+            },
+            {
+              id: 'sq10', sopRef: '§2', sopSectionId: 'sec_2', shortLabel: 'Manual Price Override Audit',
+              question: 'Should a written rationale be required for every manual price override?',
+              options: [
+                { label: 'Yes — mandatory rationale & supporting evidence attached to SimCorp audit log', recommended: true },
+                { label: 'Only for overrides impacting NAV by more than 10 bps', recommended: false },
+                { label: 'Optional — log analyst name and timestamp only', recommended: false }
+              ],
+              selected: 'Yes — mandatory rationale & supporting evidence attached to SimCorp audit log',
+              mode: 'option', customText: '', colleagueTeam: 'Valuation Committee'
+            }
+          ]
+        },
+        {
+          num: 6, title: 'Four-Eyes Review & Sign-Off Governance', short: 'Four-Eyes Sign-Off',
+          questions: [
+            {
+              id: 'sq11', sopRef: '§4', sopSectionId: 'sec_4', shortLabel: 'Independent Approver Role',
+              question: 'Who performs the independent Four-Eyes sign-off before NAV strike?',
+              options: [
+                { label: 'Senior Fund Accountant for clean NAVs; Fund Controller for breaks > 50 bps', recommended: true },
+                { label: 'Fund Controller signs off on all funds daily', recommended: false },
+                { label: 'Any peer Fund Accountant on the desk', recommended: false }
+              ],
+              selected: 'Senior Fund Accountant for clean NAVs; Fund Controller for breaks > 50 bps',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'sq12', sopRef: '§4', sopSectionId: 'sec_4', shortLabel: '5:30 PM Pending Escalation',
+              question: 'If Four-Eyes sign-off is still pending at 5:30 PM EST, what should happen?',
+              options: [
+                { label: 'Escalate automatically to Head of Fund Accounting via Teams & Email', recommended: true },
+                { label: 'Send a gentle reminder to the assigned Checker only', recommended: false },
+                { label: 'Notify Client Service Desk of potential NAV delay immediately', recommended: false }
+              ],
+              selected: 'Escalate automatically to Head of Fund Accounting via Teams & Email',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            }
+          ]
+        },
+        {
+          num: 7, title: 'Client Delivery, EOD Tracker & Audit Trail', short: 'Delivery & Audit',
+          questions: [
+            {
+              id: 'sq13', sopRef: '§5', sopSectionId: 'sec_5', shortLabel: 'EOD NAV Tracker Handling',
+              question: '"the EOD NAV Tracker" is a local Excel file not connected to FlowCraft. How should we handle it?',
+              options: [
+                { label: 'Request IT integration & log directly in SimCorp EOD register (won\'t block draft)', recommended: true },
+                { label: 'Export a daily CSV attachment for the analyst to paste into Excel', recommended: false },
+                { label: 'Replace Excel tracker with FlowCraft daily summary email', recommended: false }
+              ],
+              selected: 'Request IT integration & log directly in SimCorp EOD register (won\'t block draft)',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'sq14', sopRef: '§5', sopSectionId: 'sec_5', shortLabel: 'Client NAV Distribution',
+              question: 'Once Four-Eyes sign-off is complete, how should NAV notices be sent to clients?',
+              options: [
+                { label: 'Automatically distribute approved NAV notices to Transfer Agency & clients', recommended: true },
+                { label: 'Hold in Client NAV Notice Email queue for one-click manual release', recommended: false },
+                { label: 'Send to Client Service Desk first for final check', recommended: false }
+              ],
+              selected: 'Automatically distribute approved NAV notices to Transfer Agency & clients',
+              mode: 'option', customText: '', colleagueTeam: 'Client Service'
+            }
+          ]
+        }
+      ];
+    }
+
+    function createProblemRounds() {
+      return [
+        {
+          num: 1, title: 'Trigger, Schedule & Fund Scope', short: 'Trigger & Scope',
+          specTitle: 'Trigger & Scope',
+          questions: [
+            {
+              id: 'pq1', sopRef: '§1', sopSectionId: 'psec_1', shortLabel: 'Month-End Trigger',
+              question: 'When should the Automated Fee & Accrual workflow start each month?',
+              options: [
+                { label: 'Month-end NAV Ledger cutoff (T-0) once Capital Activity settles', recommended: true },
+                { label: 'Preliminary run on T-2 with final true-up on T-0', recommended: false },
+                { label: 'Manual start by Fund Accountant after Transfer Agency sign-off', recommended: false }
+              ],
+              selected: 'Month-end NAV Ledger cutoff (T-0) once Capital Activity settles',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'pq2', sopRef: '§1', sopSectionId: 'psec_1', shortLabel: 'Share-Class Scope',
+              question: 'Which share classes should be included in automated fee verification?',
+              options: [
+                { label: 'All multi-share-class funds including institutional side-letter classes', recommended: true },
+                { label: 'Standard management-fee share classes only (exclude performance fees)', recommended: false },
+                { label: 'Top 10 flagship funds first as a pilot', recommended: false }
+              ],
+              selected: 'All multi-share-class funds including institutional side-letter classes',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            }
+          ]
+        },
+        {
+          num: 2, title: 'Company Terms & Data Sources', short: 'Terms & Sources',
+          specTitle: 'Terms & Data Sources',
+          isVocabRound: true,
+          questions: [
+            {
+              id: 'pq3', sopRef: '§2', sopSectionId: 'psec_2', shortLabel: 'Term: "HWM"',
+              isTermCheck: true, termPhrase: 'HWM',
+              question: 'Where should the AI pull the official High-Water Mark (HWM) for each investor?',
+              options: [
+                { label: 'SimCorp Investor Ledger (with HWM_Accrual_Workpaper.xlsx as cross-check)', recommended: true },
+                { label: 'HWM_Accrual_Workpaper.xlsx only (request IT integration)', recommended: false },
+                { label: 'Prior month-end audited NAV statement', recommended: false }
+              ],
+              selected: 'SimCorp Investor Ledger (with HWM_Accrual_Workpaper.xlsx as cross-check)',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'pq4', sopRef: '§2', sopSectionId: 'psec_2', shortLabel: 'Term: "crystallization"',
+              isTermCheck: true, termPhrase: 'crystallization',
+              question: 'When does performance fee "crystallization" occur for these funds?',
+              options: [
+                { label: 'Quarterly at period-end AND immediately on investor redemption', recommended: true },
+                { label: 'Annually at fiscal year-end only', recommended: false },
+                { label: 'Monthly at each NAV strike', recommended: false }
+              ],
+              selected: 'Quarterly at period-end AND immediately on investor redemption',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            }
+          ]
+        },
+        {
+          num: 3, title: 'Fee Rules & Side-Letter Nuances', short: 'Fee & Side-Letters',
+          specTitle: 'Fee Calculation Rules',
+          questions: [
+            {
+              id: 'pq5', sopRef: '§3', sopSectionId: 'psec_3', shortLabel: 'Side-Letter Extraction',
+              question: 'How should the AI apply investor side-letter fee discounts?',
+              options: [
+                { label: 'Extract discount tier from PDF side letters & match against Investor Master', recommended: true },
+                { label: 'Read only from a pre-approved fee schedule table', recommended: false },
+                { label: 'Flag every side-letter investor for manual analyst check', recommended: false }
+              ],
+              selected: 'Extract discount tier from PDF side letters & match against Investor Master',
+              mode: 'option', customText: '', colleagueTeam: 'Client Service'
+            },
+            {
+              id: 'pq6', sopRef: '§3', sopSectionId: 'psec_3', shortLabel: 'Late Redemptions Rule',
+              question: 'When a late redemption arrives after initial accrual, what should happen?',
+              options: [
+                { label: 'Auto-recalculate affected investor series & highlight delta for Checker', recommended: true },
+                { label: 'Pause NAV release and alert Fund Accounting Manager', recommended: false },
+                { label: 'Carry the fee adjustment into next month\'s accrual', recommended: false }
+              ],
+              selected: 'Auto-recalculate affected investor series & highlight delta for Checker',
+              mode: 'option', customText: '', colleagueTeam: 'Custody Ops'
+            }
+          ]
+        },
+        {
+          num: 4, title: 'Variance Checks & Materiality', short: 'Variance Checks',
+          specTitle: 'Variance & Quality Checks',
+          crossSopNote: {
+            title: 'Cross-SOP Note · Accrual Variance Threshold',
+            body: 'Standard Fund Accounting policy flags month-over-month fee accrual variances above 5% or $5,000. Keep this standard or use a tighter $2,500 threshold for institutional mandates?'
+          },
+          questions: [
+            {
+              id: 'pq7', sopRef: '§4', sopSectionId: 'psec_4', shortLabel: 'Variance Materiality',
+              question: 'Which accrual variance threshold should trigger a mandatory exception review?',
+              options: [
+                { label: 'Variance > $5,000 OR > 5% month-over-month (Company Standard)', recommended: true },
+                { label: 'Tighter $2,500 threshold for institutional mandates', recommended: false },
+                { label: 'Any variance impacting fund NAV by > 0.5 bps', recommended: false }
+              ],
+              selected: 'Variance > $5,000 OR > 5% month-over-month (Company Standard)',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'pq8', sopRef: '§4', sopSectionId: 'psec_4', shortLabel: 'Missing HWM Backup',
+              question: 'If an investor\'s prior HWM is missing or mismatched, what is the backup rule?',
+              options: [
+                { label: 'Hold that share-class accrual & escalate to Fund Controller + Valuation Committee', recommended: true },
+                { label: 'Use prior month-end NAV as temporary HWM and flag for T+1 review', recommended: false },
+                { label: 'Route immediately to Client Service for confirmation', recommended: false }
+              ],
+              selected: 'Hold that share-class accrual & escalate to Fund Controller + Valuation Committee',
+              mode: 'option', customText: '', colleagueTeam: 'Valuation Committee'
+            }
+          ]
+        },
+        {
+          num: 5, title: 'Four-Eyes Approval & Exceptions', short: 'Four-Eyes Approval',
+          specTitle: 'Approvals & Governance',
+          questions: [
+            {
+              id: 'pq9', sopRef: '§5', sopSectionId: 'psec_5', shortLabel: 'Four-Eyes Sign-Off',
+              question: 'Who must provide Four-Eyes sign-off before fee accruals post to the GL?',
+              options: [
+                { label: 'Fund Controller for all performance fees & variances > $5k; Senior Accountant for clean runs', recommended: true },
+                { label: 'Fund Controller signs off on every share class', recommended: false },
+                { label: 'Peer Fund Accountant review only', recommended: false }
+              ],
+              selected: 'Fund Controller for all performance fees & variances > $5k; Senior Accountant for clean runs',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'pq10', sopRef: '§5', sopSectionId: 'psec_5', shortLabel: 'SLA Escalation Rule',
+              question: 'If Four-Eyes sign-off is pending 2 hours before month-end lock, what should happen?',
+              options: [
+                { label: 'Escalate via Teams — Fund Accounting Desk & email Head of Fund Accounting', recommended: true },
+                { label: 'Remind assigned Checker every 30 minutes', recommended: false },
+                { label: 'Auto-post clean share classes and hold only exceptions', recommended: false }
+              ],
+              selected: 'Escalate via Teams — Fund Accounting Desk & email Head of Fund Accounting',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            }
+          ]
+        },
+        {
+          num: 6, title: 'GL Posting, Audit Pack & Delivery', short: 'Posting & Audit',
+          specTitle: 'Posting & Audit Trail',
+          questions: [
+            {
+              id: 'pq11', sopRef: '§6', sopSectionId: 'psec_6', shortLabel: 'GL Journal Posting',
+              question: 'Once approved, how should accrual entries be posted to SimCorp?',
+              options: [
+                { label: 'Auto-post verified accrual journals to SimCorp & attach side-letter audit trail', recommended: true },
+                { label: 'Generate draft journal batch for manual click-to-post', recommended: false },
+                { label: 'Export Excel upload template for Fund Accountant', recommended: false }
+              ],
+              selected: 'Auto-post verified accrual journals to SimCorp & attach side-letter audit trail',
+              mode: 'option', customText: '', colleagueTeam: 'Fund Controller'
+            },
+            {
+              id: 'pq12', sopRef: '§6', sopSectionId: 'psec_6', shortLabel: 'Audit Pack Distribution',
+              question: 'Where should the completed month-end fee audit pack be delivered?',
+              options: [
+                { label: 'Archive in SimCorp Document Vault & notify Client Service + Fund Controller', recommended: true },
+                { label: 'Email PDF summary to Fund Controller only', recommended: false },
+                { label: 'Save to SharePoint folder without email alerts', recommended: false }
+              ],
+              selected: 'Archive in SimCorp Document Vault & notify Client Service + Fund Controller',
+              mode: 'option', customText: '', colleagueTeam: 'Client Service'
+            }
+          ]
+        }
+      ];
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+
+    function createInitialState() {
+      return {
+        activeView: 'studio', // 'studio' | 'blueprints' | 'knowledge' | 'systems' | 'inbox' | 'board'
+        intakeMode: 'sop',    // 'sop' | 'problem'
+        stage: 1,             // 1 | 2 | 3 | 4
+        interviewRound: { sop: 1, problem: 1 },
+        submittedRounds: { sop: [], problem: [] },
+        rightTab: 'sop',      // 'sop' | 'decisions' | 'preview'
+        activeSopSection: { sop: 'sec_1', problem: 'psec_1' },
+        pulseSopSection: false,
+        lastSynthesizedRound: null,
+        auditDrawerOpen: false,
+
+        // Problem Mode intake state
+        problemStatement: PROBLEM_DATA.defaultProblem,
+        selectedPattern: 'recon',
+        proposedPhases: [
+          { id: 'ph1', name: 'Month-End Trigger & Data Pull' },
+          { id: 'ph2', name: 'Side-Letter & HWM Calculation' },
+          { id: 'ph3', name: 'Variance Check & Four-Eyes Review' },
+          { id: 'ph4', name: 'GL Posting & Audit Pack' }
+        ],
+        newPhaseName: '',
+
+        // Interview Rounds
+        rounds: {
+          sop: createSopRounds(),
+          problem: createProblemRounds()
+        },
+
+        // Business Knowledge (Two-Tier)
+        knowledgeTab: 'global',
+        selectedKnowledgeId: 'k1',
+        knowledge: {
+          global: [
+            { id: 'k1', priority: 'Critical', category: 'Cutoff', title: 'Daily NAV must be signed off and released by 6:00 PM EST.', source: 'SOP-FA-028 §5.1', updated: '2026-11-18' },
+            { id: 'k2', priority: 'Critical', category: 'Compliance', title: 'All daily NAV strikes and month-end fee accruals require independent Four-Eyes (Maker-Checker) approval.', source: 'Fund Accounting Policy', updated: '2026-11-10' },
+            { id: 'k3', priority: 'High', category: 'Threshold', title: 'Standard NAV variance tolerance is 50 bps across UCITS and Mutual Funds (SOP-FA-011).', source: 'SOP-FA-011', updated: '2026-10-24' },
+            { id: 'k4', priority: 'Standard', category: 'Term', title: '"Accounting Book" always maps to SimCorp Dimension Official Fund Ledger.', source: 'Company Directory', updated: '2026-09-12' }
+          ],
+          local: [
+            { id: 'kl1', priority: 'High', category: 'Threshold', title: 'Alternative & Hedge Funds may apply a 100 bps variance threshold with Valuation Committee oversight.', source: 'Alternatives Desk', updated: '2026-11-02' },
+            { id: 'kl2', priority: 'Standard', category: 'Term', title: '"EOD NAV Tracker" refers to the desk\'s local Excel exception log pending SimCorp integration.', source: 'Daily NAV Desk', updated: '2026-11-20' }
+          ]
+        },
+
+        // Handoffs & Inbox
+        selectedInboxId: 'inb_1',
+        inbox: [
+          {
+            id: 'inb_1', type: 'IT Setup Request', to: 'IT Integrations Desk',
+            subject: 'Connect "EOD NAV Tracker Excel" to SimCorp EOD Register',
+            status: 'IT Ticket Sent', time: 'Today, 09:15 AM',
+            body: 'Auto-generated during SOP-FA-028 Intake. Operations currently logs daily minor breaks in a local Excel file ("the EOD NAV Tracker"). Requesting direct write access to SimCorp EOD Register. Draft workflow is not blocked.'
+          },
+          {
+            id: 'inb_2', type: 'Blueprint Sent', to: 'Fund Controller',
+            subject: 'SOP-FA-011 Fixed Income Valuation — Approved Blueprint',
+            status: 'Approved', time: 'Yesterday, 04:40 PM',
+            body: 'Four-Eyes governance and 5-day stale price rule approved by Fund Controller. Live in production.'
+          }
+        ],
+
+        // Governance Board
+        board: [
+          {
+            id: 'brd_1', tag: 'Four-Eyes Rule', workflow: 'Daily NAV Pricing & Breaks',
+            title: '6:00 PM EST Cutoff & Maker-Checker Enforcement',
+            detail: 'Independent Four-Eyes sign-off required before NAV strike. Automatic escalation to Head of Fund Accounting if pending at 5:30 PM EST.',
+            pinnedAt: 'Pinned today'
+          }
+        ],
+
+        // Canvas state
+        selectedNodeId: { sop: 'node_5', problem: 'pnode_5' },
+        canvasZoom: 1,
+        nodeOverrides: {},
+        nodeTweaks: {},
+        chatInput: '',
+        simulating: false,
+        simActiveNodeId: null
+      };
+    }
+
+    let state = createInitialState();
+
+    // =========================================================================
+    // 3. HELPERS & TRANSITIONS
+    // =========================================================================
+
+    function getActiveRounds() {
+      return state.rounds[state.intakeMode];
+    }
+
+    function getCurrentRoundNum() {
+      return state.interviewRound[state.intakeMode];
+    }
+
+    function getCurrentRoundObj() {
+      return getActiveRounds().find(r => r.num === getCurrentRoundNum()) || getActiveRounds()[0];
+    }
+
+    function getAllQuestions() {
+      return getActiveRounds().flatMap(r => r.questions.map(q => ({ ...q, roundNum: r.num, roundShort: r.short })));
+    }
+
+    function findQuestion(qId) {
+      for (const r of getActiveRounds()) {
+        const found = r.questions.find(q => q.id === qId);
+        if (found) return { round: r, question: found };
+      }
+      return null;
+    }
+
+    function getAnswerText(q) {
+      if (!q) return '';
+      if (q.mode === 'colleague') return `Asked ${q.colleagueTeam} (Pending Reply)`;
+      if (q.mode === 'custom' && q.customText.trim()) return q.customText.trim();
+      return q.selected;
+    }
+
+    function isInterviewComplete() {
+      return state.submittedRounds[state.intakeMode].length >= getActiveRounds().length;
+    }
+
+    function showToast(message, tone = 'dark') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        dark: 'bg-[#18181B] text-white border-[#27272A]',
+        green: 'bg-[#166534] text-white border-[#14532D]',
+        amber: 'bg-[#854D0E] text-white border-[#713F12]'
+      };
+      el.className = `pointer-events-auto flex items-center gap-2 px-3.5 py-2.5 rounded-xl border shadow-lg text-xs font-medium animate-fade-up ${styles[tone] || styles.dark}`;
+      el.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function runWorkingTransition(title, steps, onComplete) {
+      const overlay = document.getElementById('working-overlay');
+      const titleEl = document.getElementById('working-title');
+      const stepsEl = document.getElementById('working-steps');
+      titleEl.textContent = title;
+      overlay.classList.remove('hidden');
+
+      let idx = 0;
+      function renderSteps() {
+        stepsEl.innerHTML = steps.map((s, i) => {
+          const done = i < idx;
+          const active = i === idx;
+          return `
+            <div class="flex items-center gap-2.5 ${done ? 'text-[#18181B]' : active ? 'text-[#18181B] font-medium' : 'text-[#A8A59C]'}">
+              ${done
+                ? `<span class="w-4 h-4 rounded-full bg-[#ECFDF3] text-[#166534] flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3"></i></span>`
+                : active
+                  ? `<span class="w-4 h-4 rounded-full border-2 border-[#18181B] border-t-transparent animate-spin shrink-0"></span>`
+                  : `<span class="w-4 h-4 rounded-full border border-[#E5E3DC] shrink-0"></span>`
+              }
+              <span>${s}</span>
+            </div>
+          `;
+        }).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      renderSteps();
+      const interval = setInterval(() => {
+        idx++;
+        renderSteps();
+        if (idx >= steps.length) {
+          clearInterval(interval);
+          setTimeout(() => {
+            overlay.classList.add('hidden');
+            onComplete();
+          }, 220);
+        }
+      }, 260);
+    }
+
+    function switchView(view) {
+      state.activeView = view;
+      render();
+    }
+
+    function setIntakeMode(mode, goStudio = true) {
+      state.intakeMode = mode;
+      if (goStudio) state.activeView = 'studio';
+      state.simulating = false;
+      state.simActiveNodeId = null;
+      render();
+      showToast(mode === 'sop' ? 'Opened Daily NAV Pricing & Breaks (SOP Mode)' : 'Opened Month-End Fee Accruals (Problem Mode)');
+    }
+
+    function goToStage(num) {
+      state.activeView = 'studio';
+      state.stage = num;
+      render();
+      const root = document.getElementById('app-root');
+      if (root) root.scrollTop = 0;
+    }
+
+    function startInterviewWithChecklist() {
+      const isSop = state.intakeMode === 'sop';
+      runWorkingTransition(
+        isSop ? 'Preparing 7-Round Process Interview' : 'Preparing 6-Round Process Interview',
+        isSop
+          ? [
+              'Reading SOP-FA-028 clauses (§1 – §5)',
+              'Matching Company Vocabulary & SimCorp systems',
+              'Checking Four-Eyes & 6:00 PM Cutoff rules',
+              'Building 7-round interview plan'
+            ]
+          : [
+              'Analyzing month-end fee accrual problem statement',
+              'Indexing side-letter PDF & HWM workpaper context',
+              'Checking Fund Accounting governance policies',
+              'Building 6-round Living Spec interview plan'
+            ],
+        () => goToStage(2)
+      );
+    }
+
+    function buildCanvasWithChecklist() {
+      const isSop = state.intakeMode === 'sop';
+      runWorkingTransition(
+        'Building Agentic Workflow Canvas',
+        [
+          'Compiling confirmed interview decisions',
+          'Binding SimCorp, Bloomberg & Custody Hub actions',
+          'Enforcing Four-Eyes sign-off & cutoff guardrails',
+          isSop ? 'Linking every step to SOP-FA-028 clauses' : 'Linking every step to Living Spec (Draft SOP)'
+        ],
+        () => {
+          goToStage(4);
+          showToast('Workflow Canvas built and ready to test!', 'green');
+        }
+      );
+    }
+
+    function autoFillRemainingDefaults() {
+      const mode = state.intakeMode;
+      const rounds = getActiveRounds();
+      state.submittedRounds[mode] = rounds.map(r => r.num);
+      state.interviewRound[mode] = rounds.length;
+      syncKnowledgeFromInterview(mode);
+      render();
+      showToast(`All ${rounds.length} rounds completed with recommended defaults.`, 'green');
+    }
+
+    function syncKnowledgeFromInterview(mode) {
+      if (mode === 'sop') {
+        const q3 = state.rounds.sop[1].questions[0];
+        const q4 = state.rounds.sop[1].questions[1];
+        const q5 = state.rounds.sop[2].questions[0];
+        upsertKnowledge('global', 'k_park', 'High', 'Term', `"park the break" = ${getAnswerText(q3)}`, 'SOP-FA-028 §3.1 (Interview)');
+        upsertKnowledge('global', 'k_stale', 'High', 'Term', `"stale price" = ${getAnswerText(q4)}`, 'SOP-FA-028 §2.2 (Interview)');
+        if (getAnswerText(q5).includes('100 bps')) {
+          upsertKnowledge('local', 'kl_alt_thresh', 'High', 'Threshold', 'Allow 100 bps local NAV variance nuance for Alternative Funds.', 'SOP-FA-028 Round 3');
+        }
+      } else {
+        const pq3 = state.rounds.problem[1].questions[0];
+        const pq4 = state.rounds.problem[1].questions[1];
+        upsertKnowledge('global', 'k_hwm', 'High', 'Term', `"HWM" source = ${getAnswerText(pq3)}`, 'DRAFT-FA-001 Round 2');
+        upsertKnowledge('global', 'k_cryst', 'High', 'Term', `"crystallization" = ${getAnswerText(pq4)}`, 'DRAFT-FA-001 Round 2');
+      }
+    }
+
+    function upsertKnowledge(tier, id, priority, category, title, source) {
+      const list = state.knowledge[tier];
+      const existing = list.find(item => item.id === id);
+      if (existing) {
+        existing.title = title;
+        existing.updated = 'Just now';
+      } else {
+        list.unshift({ id, priority, category, title, source, updated: 'Just now' });
+      }
+    }
+
+    function pinToBoard(tag, title, detail) {
+      const workflow = state.intakeMode === 'sop' ? SOP_DATA.title : PROBLEM_DATA.title;
+      state.board.unshift({
+        id: 'brd_' + Date.now(),
+        tag,
+        workflow,
+        title,
+        detail,
+        pinnedAt: 'Just now'
+      });
+      render();
+      showToast('Pinned to Governance Board.', 'green');
+    }
+
+    // =========================================================================
+    // 4. LEFT SIDEBAR & TOP HEADER
+    // =========================================================================
+
+    function renderSidebar() {
+      const pendingInbox = state.inbox.filter(i => i.status === 'Pending Reply' || i.status === 'IT Ticket Sent').length;
+      const navItems = [
+        { id: 'studio', label: 'Workflow Studio', icon: 'git-branch' },
+        { id: 'blueprints', label: 'Blueprints', icon: 'file-text', count: 3 },
+        { id: 'knowledge', label: 'Business Knowledge', icon: 'book-open', count: state.knowledge.global.length + state.knowledge.local.length },
+        { id: 'systems', label: 'Connected Systems', icon: 'database', count: 7 },
+        { id: 'inbox', label: 'Handoffs & Inbox', icon: 'inbox', badge: pendingInbox },
+        { id: 'board', label: 'Governance Board', icon: 'pin', count: state.board.length }
+      ];
+
+      document.getElementById('left-sidebar').innerHTML = `
+        <!-- Brand -->
+        <div class="h-14 px-4 flex items-center gap-2.5 border-b border-[#E5E3DC] shrink-0">
+          <div class="w-7 h-7 rounded-lg bg-[#18181B] text-white flex items-center justify-center shrink-0">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-[#18181B] leading-tight">FlowCraft</div>
+            <div class="text-[11px] text-[#6B6A65] truncate">Fund Accounting</div>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3 space-y-5">
+          <!-- Active Workflows -->
+          <div>
+            <div class="px-2 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B6A65]">Active Workflows</div>
+            <div class="space-y-1">
+              <button onclick="setIntakeMode('sop', true)" class="w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                state.activeView === 'studio' && state.intakeMode === 'sop'
+                  ? 'bg-white text-[#18181B] font-semibold border border-[#E5E3DC] shadow-2xs'
+                  : 'text-[#6B6A65] hover:bg-[#EAE8E1] hover:text-[#18181B]'
+              }">
+                <span class="truncate">Daily NAV Pricing & Breaks</span>
+                <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F4F3EE] text-[#6B6A65] border border-[#E5E3DC]">SOP</span>
+              </button>
+              <button onclick="setIntakeMode('problem', true)" class="w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                state.activeView === 'studio' && state.intakeMode === 'problem'
+                  ? 'bg-white text-[#18181B] font-semibold border border-[#E5E3DC] shadow-2xs'
+                  : 'text-[#6B6A65] hover:bg-[#EAE8E1] hover:text-[#18181B]'
+              }">
+                <span class="truncate">Month-End Fee Accruals</span>
+                <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F3E8FF] text-[#6B21A8]">Problem</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Workspace Modules -->
+          <div>
+            <div class="px-2 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B6A65]">Workspace</div>
+            <nav class="space-y-0.5">
+              ${navItems.map(item => {
+                const active = state.activeView === item.id;
+                return `
+                  <button onclick="switchView('${item.id}')" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors ${
+                    active
+                      ? 'bg-[#18181B] text-white font-medium'
+                      : 'text-[#18181B]/80 hover:bg-[#EAE8E1] hover:text-[#18181B]'
+                  }">
+                    <span class="flex items-center gap-2.5 truncate">
+                      <i data-lucide="${item.icon}" class="w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-[#6B6A65]'}"></i>
+                      <span class="truncate">${item.label}</span>
+                    </span>
+                    ${item.badge ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${active ? 'bg-white text-[#18181B]' : 'bg-[#FEF9C3] text-[#854D0E]'}">${item.badge}</span>`
+                      : item.count !== undefined ? `<span class="text-[10px] ${active ? 'text-white/70' : 'text-[#6B6A65]'}">${item.count}</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </nav>
+          </div>
+        </div>
+
+        <!-- Bottom Profile -->
+        <div class="p-3 border-t border-[#E5E3DC] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-6 h-6 rounded-full bg-[#18181B] text-white text-[10px] font-bold flex items-center justify-center shrink-0">FA</div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-[#18181B] truncate">Fund Accounting</div>
+              <div class="text-[10px] text-[#6B6A65] truncate">Asset Servicing Ops</div>
+            </div>
+          </div>
+          <button onclick="state = createInitialState(); render(); showToast('Workspace reset.');" title="Reset Demo" class="p-1.5 rounded-lg text-[#6B6A65] hover:text-[#18181B] hover:bg-[#EAE8E1]">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      const header = document.getElementById('top-header');
+      if (state.activeView !== 'studio') {
+        const titles = {
+          blueprints: ['Blueprints Library', 'Saved Fund Accounting SOPs & approved workflow blueprints'],
+          knowledge: ['Business Knowledge', 'Company-wide standards and local desk nuances loaded into every interview'],
+          systems: ['Connected Systems', 'Core Fund Accounting systems and alert channels'],
+          inbox: ['Handoffs & Inbox', 'Colleague questions, IT setup tickets, and sent blueprints'],
+          board: ['Governance Board', 'Pinned Four-Eyes rules, thresholds, and sign-off summaries']
+        };
+        const [t, sub] = titles[state.activeView] || ['FlowCraft', ''];
+        header.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <h1 class="text-sm font-bold text-[#18181B] truncate">${t}</h1>
+            <span class="hidden md:inline text-xs text-[#6B6A65] truncate">— ${sub}</span>
+          </div>
+          <button onclick="switchView('studio')" class="px-3 py-1.5 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-medium transition-colors">
+            Back to Workflow Studio
+          </button>
+        `;
+        return;
+      }
+
+      const isSop = state.intakeMode === 'sop';
+      const steps = [
+        { num: 1, label: 'Workflow Intake' },
+        { num: 2, label: 'Process Interview' },
+        { num: 3, label: 'Plan Sign-Off' },
+        { num: 4, label: 'Workflow Canvas' }
+      ];
+
+      header.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-sm font-bold text-[#18181B] truncate">${isSop ? SOP_DATA.title : PROBLEM_DATA.title}</span>
+          <div class="hidden sm:inline-flex p-0.5 rounded-lg bg-[#F4F3EE] border border-[#E5E3DC]">
+            <button onclick="setIntakeMode('sop', true)" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all ${isSop ? 'bg-white text-[#18181B] shadow-2xs' : 'text-[#6B6A65]'}">SOP Mode</button>
+            <button onclick="setIntakeMode('problem', true)" class="px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all ${!isSop ? 'bg-white text-[#18181B] shadow-2xs' : 'text-[#6B6A65]'}">Problem Mode</button>
+          </div>
+        </div>
+
+        <nav class="flex items-center gap-1 bg-[#F4F3EE] p-1 rounded-xl border border-[#E5E3DC] overflow-x-auto">
+          ${steps.map((s, idx) => {
+            const active = state.stage === s.num;
+            const done = state.stage > s.num;
+            return `
+              <button onclick="goToStage(${s.num})" class="whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-all ${
+                active ? 'bg-white text-[#18181B] font-semibold shadow-2xs' : 'text-[#6B6A65] hover:text-[#18181B]'
+              }">
+                <span class="w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                  active ? 'bg-[#18181B] text-white' : done ? 'bg-[#ECFDF3] text-[#166534]' : 'bg-[#E5E3DC] text-[#6B6A65]'
+                }">${done ? '✓' : s.num}</span>
+                <span>${s.label}</span>
+              </button>
+              ${idx < steps.length - 1 ? `<i data-lucide="chevron-right" class="w-3 h-3 text-[#A8A59C] shrink-0"></i>` : ''}
+            `;
+          }).join('')}
+        </nav>
+      `;
+    }
+
+    // =========================================================================
+    // 5. STAGE 1: WORKFLOW INTAKE
+    // =========================================================================
+
+    function addPhase() {
+      const val = state.newPhaseName.trim();
+      if (!val) return;
+      state.proposedPhases.push({ id: 'ph_' + Date.now(), name: val });
+      state.newPhaseName = '';
+      render();
+    }
+
+    function removePhase(id) {
+      if (state.proposedPhases.length <= 2) return showToast('Keep at least 2 phases.', 'amber');
+      state.proposedPhases = state.proposedPhases.filter(p => p.id !== id);
+      render();
+    }
+
+    function renderStage1() {
+      const isSop = state.intakeMode === 'sop';
+      return `
+        <div class="max-w-5xl w-full mx-auto px-6 py-7 animate-fade-up">
+          <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F4F3EE] border border-[#E5E3DC] text-[11px] font-semibold text-[#18181B] mb-2">
+                Asset Servicing • Fund Accounting
+              </div>
+              <h1 class="text-xl font-bold text-[#18181B] tracking-tight">${isSop ? SOP_DATA.title : PROBLEM_DATA.fullTitle}</h1>
+              <p class="text-xs text-[#6B6A65] mt-1">${isSop ? 'Review extracted SOP clauses and matched company terms before starting the 7-round interview.' : 'Describe the operational bottleneck and confirm the proposed phases before starting the 6-round interview.'}</p>
+            </div>
+            <button onclick="startInterviewWithChecklist()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold transition-colors">
+              ${isSop ? 'Start 7-Round Process Interview' : 'Start 6-Round Process Interview'}
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          ${isSop ? `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left: File + Auto-Verified Facts -->
+            <div class="lg:col-span-5 space-y-4">
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-[#6B6A65]">Uploaded SOP</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#166534]">Parsed in ${SOP_DATA.parsedTime}</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC] flex items-start gap-3">
+                  <div class="w-9 h-9 rounded-lg bg-[#FEF2F2] text-[#991B1B] flex items-center justify-center shrink-0">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-[#18181B] truncate">${SOP_DATA.filename}</div>
+                    <div class="text-[11px] text-[#6B6A65] mt-0.5">5 Sections • 4 Ambiguity Hotspots</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#6B6A65] mb-3">Auto-Verified Facts (3)</div>
+                <div class="space-y-2">
+                  ${SOP_DATA.verifiedFacts.map(f => `
+                    <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#ECFDF3] text-[#166534] text-xs">
+                      <i data-lucide="check" class="w-3.5 h-3.5 shrink-0"></i>
+                      <span><strong class="font-mono">${f.ref}</strong> ${f.text}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: 5 Extracted Sections -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-[#E5E3DC] p-5">
+              <div class="flex items-center justify-between pb-3 border-b border-[#E5E3DC]">
+                <span class="text-xs font-bold text-[#18181B]">Extracted SOP Clauses (${SOP_DATA.id})</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF9C3] text-[#854D0E]">4 Hotspots</span>
+              </div>
+              <div class="divide-y divide-[#E5E3DC] mt-1">
+                ${SOP_DATA.sections.map(s => `
+                  <div class="py-3">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#F4F3EE] text-[#18181B]">${s.code}</span>
+                        <span class="text-xs font-semibold text-[#18181B]">${s.title}</span>
+                      </div>
+                      ${s.hasHotspot
+                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF9C3] text-[#854D0E]">Needs Input</span>`
+                        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#F4F3EE] text-[#6B6A65]">Clear</span>`
+                      }
+                    </div>
+                    <p class="text-xs text-[#6B6A65] leading-relaxed">${s.text}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Company Terms & Systems Check -->
+          <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5 mt-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E3DC]">
+              <div>
+                <h2 class="text-xs font-bold text-[#18181B]">Company Terms & Systems Check</h2>
+                <p class="text-[11px] text-[#6B6A65] mt-0.5">Detected phrases matched against your Fund Accounting directory.</p>
+              </div>
+              <div class="flex items-center gap-1.5 text-[10px] font-semibold">
+                <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#166534]">3 Matched</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#FEF9C3] text-[#854D0E]">2 Needs Clarification</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#F3E8FF] text-[#6B21A8]">1 New / Local Term</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 text-xs">
+              <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold text-[#166534] mb-2">Matched Automatically</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF3] text-[#166534] font-medium">SimCorp</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF3] text-[#166534] font-medium">Bloomberg Pricing Feed</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF3] text-[#166534] font-medium">Global Custody Hub</span>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold text-[#854D0E] mb-2">Needs Clarification (Round 2)</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-[#FEF9C3] text-[#854D0E] font-medium">"park the break"</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#FEF9C3] text-[#854D0E] font-medium">"stale price"</span>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold text-[#6B21A8] mb-2">New / Local Term (Round 7)</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-[#F3E8FF] text-[#6B21A8] font-medium">"the EOD NAV Tracker"</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          ` : `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-6 space-y-4">
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-[#6B6A65] block mb-2">Operational Problem Statement</label>
+                <textarea rows="4" oninput="state.problemStatement = this.value" class="w-full p-3 rounded-xl border border-[#E5E3DC] bg-[#FAF9F6] text-xs text-[#18181B] leading-relaxed focus:outline-none focus:border-[#18181B]">${state.problemStatement}</textarea>
+
+                <div class="mt-4">
+                  <div class="text-[11px] font-semibold text-[#6B6A65] mb-2">Quick-Start Pattern</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${PROBLEM_DATA.patterns.map(p => `
+                      <button onclick="state.selectedPattern='${p.id}'; render();" class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                        state.selectedPattern === p.id ? 'bg-[#18181B] text-white border-[#18181B]' : 'bg-white text-[#6B6A65] border-[#E5E3DC] hover:text-[#18181B]'
+                      }">${p.label}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#6B6A65] mb-2.5">Attached Informal Context</div>
+                <div class="space-y-2">
+                  ${PROBLEM_DATA.attachments.map(a => `
+                    <div class="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC] flex items-center justify-between text-xs">
+                      <span class="font-medium text-[#18181B]">${a.name}</span>
+                      <span class="text-[11px] text-[#6B6A65]">${a.type} • ${a.size}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-[#E5E3DC] p-5 flex flex-col">
+              <div class="flex items-center justify-between pb-3 border-b border-[#E5E3DC]">
+                <div>
+                  <h2 class="text-xs font-bold text-[#18181B]">Proposed Process Skeleton</h2>
+                  <p class="text-[11px] text-[#6B6A65]">Edit, add, or remove phases before the 6-round interview.</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#166534]">Editable</span>
+              </div>
+              <div class="mt-3 space-y-2 flex-1">
+                ${state.proposedPhases.map((ph, i) => `
+                  <div class="flex items-center gap-2 p-2 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                    <span class="w-5 h-5 rounded-md bg-white border border-[#E5E3DC] text-[11px] font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+                    <input type="text" value="${ph.name.replace(/"/g, '&quot;')}" oninput="state.proposedPhases[${i}].name = this.value" class="flex-1 bg-transparent text-xs font-medium text-[#18181B] focus:outline-none" />
+                    <button onclick="removePhase('${ph.id}')" class="p-1 text-[#6B6A65] hover:text-[#991B1B]"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                `).join('')}
+                <form onsubmit="event.preventDefault(); addPhase();" class="flex items-center gap-2 pt-1">
+                  <input type="text" value="${state.newPhaseName}" oninput="state.newPhaseName = this.value" placeholder="Add a phase..." class="flex-1 px-3 py-2 rounded-xl border border-[#E5E3DC] text-xs focus:outline-none focus:border-[#18181B]" />
+                  <button type="submit" class="px-3 py-2 rounded-xl bg-[#F4F3EE] hover:bg-[#E5E3DC] text-[#18181B] text-xs font-semibold">+ Add</button>
+                </form>
+              </div>
+            </div>
+          </div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. STAGE 2: DEEP PROCESS INTERVIEW (7 ROUNDS SOP / 6 ROUNDS PROBLEM)
+    // =========================================================================
+
+    function selectQuestionOption(qId, optLabel) {
+      const found = findQuestion(qId);
+      if (!found) return;
+      found.question.selected = optLabel;
+      found.question.mode = 'option';
+      state.activeSopSection[state.intakeMode] = found.question.sopSectionId;
+      state.pulseSopSection = false;
+      render();
+    }
+
+    function selectCustomMode(qId) {
+      const found = findQuestion(qId);
+      if (!found) return;
+      found.question.mode = 'custom';
+      render();
+      const input = document.getElementById('custom-' + qId);
+      if (input) input.focus();
+    }
+
+    function toggleColleagueFlag(qId) {
+      const found = findQuestion(qId);
+      if (!found) return;
+      const q = found.question;
+      if (q.mode === 'colleague') {
+        q.mode = 'option';
+        showToast('Removed colleague flag.');
+      } else {
+        q.mode = 'colleague';
+        logColleagueToInbox(q);
+        showToast(`Flagged to ${q.colleagueTeam} & logged in Handoffs & Inbox.`, 'amber');
+      }
+      render();
+    }
+
+    function changeColleagueTeam(qId, team) {
+      const found = findQuestion(qId);
+      if (!found) return;
+      found.question.colleagueTeam = team;
+      found.question.mode = 'colleague';
+      logColleagueToInbox(found.question);
+      render();
+      showToast(`Assigned to ${team} in Handoffs & Inbox.`, 'amber');
+    }
+
+    function logColleagueToInbox(q) {
+      const id = 'inb_q_' + q.id;
+      const existing = state.inbox.find(i => i.id === id);
+      const item = {
+        id,
+        type: 'Colleague Question',
+        to: q.colleagueTeam,
+        subject: `${q.sopRef} ${q.shortLabel}`,
+        status: 'Pending Reply',
+        time: 'Just now',
+        body: `Question flagged during Process Interview:\n"${q.question}"\n\nRecommended default currently held as safe fallback: "${q.selected}".`
+      };
+      if (existing) Object.assign(existing, item);
+      else state.inbox.unshift(item);
+    }
+
+    function jumpToRound(num) {
+      state.interviewRound[state.intakeMode] = num;
+      const r = getCurrentRoundObj();
+      if (r && r.questions[0]) state.activeSopSection[state.intakeMode] = r.questions[0].sopSectionId;
+      render();
+    }
+
+    function submitRound() {
+      const mode = state.intakeMode;
+      const curr = getCurrentRoundNum();
+      const total = getActiveRounds().length;
+
+      if (!state.submittedRounds[mode].includes(curr)) {
+        state.submittedRounds[mode].push(curr);
+      }
+
+      if ((mode === 'sop' && (curr === 2 || curr === 3)) || (mode === 'problem' && curr === 2)) {
+        syncKnowledgeFromInterview(mode);
+        showToast(`Round ${curr} saved & synced to Business Knowledge.`, 'green');
+      }
+
+      if (mode === 'problem') {
+        state.lastSynthesizedRound = curr;
+        state.activeSopSection.problem = `psec_${curr}`;
+        state.rightTab = 'sop';
+      }
+
+      if (curr < total) {
+        state.interviewRound[mode] = curr + 1;
+        const nextR = getCurrentRoundObj();
+        if (nextR && nextR.questions[0]) state.activeSopSection[mode] = nextR.questions[0].sopSectionId;
+        render();
+      } else {
+        goToStage(3);
+        showToast('Process Interview complete! Review your Plan Sign-Off.', 'green');
+      }
+    }
+
+    function highlightClause(secId) {
+      state.activeSopSection[state.intakeMode] = secId;
+      state.pulseSopSection = true;
+      state.rightTab = 'sop';
+      render();
+      const el = document.getElementById('clause-' + secId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderStage2RightPane() {
+      const isSop = state.intakeMode === 'sop';
+      const activeSec = state.activeSopSection[state.intakeMode];
+      const submitted = state.submittedRounds[state.intakeMode];
+
+      if (state.rightTab === 'sop') {
+        if (isSop) {
+          return `
+            <div class="p-5 space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-[#E5E3DC]">
+                <span class="text-xs font-bold text-[#18181B]">${SOP_DATA.id} • ${SOP_DATA.title}</span>
+                <span class="text-[11px] text-[#6B6A65]">Click any § badge to jump</span>
+              </div>
+              ${SOP_DATA.sections.map(s => {
+                const isAct = activeSec === s.id;
+                return `
+                  <div id="clause-${s.id}" class="p-3.5 rounded-xl border transition-all ${
+                    isAct ? `bg-[#F4F3EE] border-[#18181B] ${state.pulseSopSection ? 'clause-highlight-pulse' : ''}` : 'bg-white border-[#E5E3DC]'
+                  }">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-semibold text-[#18181B]"><span class="font-mono mr-1.5 px-1.5 py-0.5 rounded bg-[#FAF9F6] border border-[#E5E3DC]">${s.code}</span>${s.title}</span>
+                      ${isAct ? `<span class="text-[10px] font-semibold text-[#18181B]">Active</span>` : ''}
+                    </div>
+                    <p class="text-xs text-[#6B6A65] leading-relaxed">${s.text}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          const rounds = getActiveRounds();
+          return `
+            <div class="p-5 space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-[#E5E3DC]">
+                <div>
+                  <span class="text-xs font-bold text-[#18181B]">Living Spec (Draft SOP)</span>
+                  <span class="ml-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#166534]">${submitted.length}/6 Sections Drafted</span>
+                </div>
+                <button onclick="openDraftSopModal()" class="text-[11px] font-semibold text-[#18181B] underline hover:opacity-75">Export Markdown</button>
+              </div>
+              ${rounds.map(r => {
+                const done = submitted.includes(r.num);
+                const justSynth = state.lastSynthesizedRound === r.num;
+                return `
+                  <div id="clause-psec_${r.num}" class="p-3.5 rounded-xl border transition-all ${
+                    justSynth ? 'synth-highlight-pulse border-[#166534]' : done ? 'bg-[#ECFDF3]/40 border-[#BBF7D0]' : 'bg-[#FAF9F6] border-dashed border-[#E5E3DC]'
+                  }">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-semibold text-[#18181B]"><span class="font-mono mr-1.5">§${r.num}</span>${r.specTitle}</span>
+                      <span class="text-[10px] font-semibold ${done ? 'text-[#166534]' : 'text-[#6B6A65]'}">${done ? '✓ Drafted' : 'Pending Round ' + r.num}</span>
+                    </div>
+                    <p class="text-xs ${done ? 'text-[#18181B]/80' : 'text-[#6B6A65] italic'} leading-relaxed">
+                      ${done
+                        ? r.questions.map(q => `• ${q.shortLabel}: ${getAnswerText(q)}`).join('<br/>')
+                        : `Will be drafted automatically when Round ${r.num} is submitted...`}
+                    </p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+      }
+
+      if (state.rightTab === 'decisions') {
+        const allQ = getAllQuestions();
+        return `
+          <div class="p-5 space-y-2.5">
+            <div class="text-xs font-bold text-[#18181B] pb-2 border-b border-[#E5E3DC]">Decision Log & Terms (${allQ.length})</div>
+            ${allQ.map(q => `
+              <div class="p-3 rounded-xl border ${q.mode === 'colleague' ? 'bg-[#FEF9C3]/40 border-[#FDE047]' : 'bg-white border-[#E5E3DC]'}">
+                <div class="flex items-center justify-between gap-2 mb-0.5">
+                  <span class="text-xs font-semibold text-[#18181B]">R${q.roundNum} • ${q.shortLabel}</span>
+                  <span class="text-[10px] font-mono text-[#6B6A65]">${q.sopRef}</span>
+                </div>
+                <p class="text-xs text-[#6B6A65]">${getAnswerText(q)}</p>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      // Workflow Preview tab
+      const steps = isSop
+        ? ['5:00 PM Daily Valuation Cutoff', 'Load Bloomberg & Custody Feeds', 'AI Price & Break Triage', 'Carry Forward Minor Breaks', 'Fund Controller Four-Eyes Sign-Off', '5:30 PM Cutoff Escalation', 'Publish Verified Daily NAV']
+        : ['Month-End NAV Ledger Cutoff', 'Pull Capital Activity & HWM', 'AI Side-Letter Discount Check', 'Recalculate Late Redemptions', 'Fund Controller Four-Eyes Sign-Off', 'Missing HWM Escalation', 'Post GL Accruals & Audit Pack'];
+
+      return `
+        <div class="p-5 space-y-2.5">
+          <div class="flex items-center justify-between pb-2 border-b border-[#E5E3DC]">
+            <span class="text-xs font-bold text-[#18181B]">Live Workflow Steps</span>
+            <span class="text-[11px] text-[#6B6A65]">${submitted.length}/${getActiveRounds().length} rounds settled</span>
+          </div>
+          ${steps.map((st, idx) => {
+            const unlocked = idx <= submitted.length;
+            return `
+              <div class="p-3 rounded-xl border flex items-center justify-between ${unlocked ? 'bg-white border-[#E5E3DC]' : 'bg-[#FAF9F6] border-dashed border-[#E5E3DC] opacity-60'}">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${unlocked ? 'bg-[#18181B] text-white' : 'bg-[#E5E3DC] text-[#6B6A65]'}">${idx + 1}</span>
+                  <span class="text-xs font-medium text-[#18181B]">${st}</span>
+                </div>
+                <span class="text-[10px] font-semibold ${unlocked ? 'text-[#166534]' : 'text-[#6B6A65]'}">${unlocked ? 'Configured' : 'Pending'}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderStage2() {
+      const isSop = state.intakeMode === 'sop';
+      const rounds = getActiveRounds();
+      const currNum = getCurrentRoundNum();
+      const currObj = getCurrentRoundObj();
+      const submitted = state.submittedRounds[state.intakeMode];
+      const completedOther = rounds.filter(r => submitted.includes(r.num) && r.num !== currNum);
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0 h-full overflow-hidden">
+          <!-- Left Pane: Guided Process Interview -->
+          <section class="w-full lg:w-[54%] flex flex-col border-r border-[#E5E3DC] bg-[#FAF9F6] min-h-0">
+            <!-- Round Progress Header -->
+            <div class="bg-white border-b border-[#E5E3DC] px-5 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-[#18181B]">Round ${currNum} of ${rounds.length}</span>
+                <div class="flex items-center gap-1">
+                  ${rounds.map(r => {
+                    const isAct = r.num === currNum;
+                    const isDone = submitted.includes(r.num);
+                    return `
+                      <button onclick="jumpToRound(${r.num})" title="Round ${r.num}: ${r.title}" class="w-6 h-6 rounded-md text-[11px] font-semibold transition-all ${
+                        isAct ? 'bg-[#18181B] text-white' : isDone ? 'bg-[#ECFDF3] text-[#166534] border border-[#BBF7D0]' : 'bg-[#F4F3EE] text-[#6B6A65] hover:bg-[#E5E3DC]'
+                      }">${isDone && !isAct ? '✓' : r.num}</button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+              <button onclick="autoFillRemainingDefaults()" class="px-2.5 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E5E3DC] text-[#18181B] text-[11px] font-semibold transition-colors">
+                Auto-Fill Remaining Defaults
+              </button>
+            </div>
+
+            <!-- Scrollable Interview Stream -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-3.5">
+              <!-- Completed Round Receipts -->
+              ${completedOther.map(r => `
+                <div class="bg-white rounded-xl border border-[#E5E3DC] px-4 py-2.5 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-[#18181B] truncate">Round ${r.num} • ${r.short}</div>
+                    <div class="text-[11px] text-[#6B6A65] truncate">Selected: ${r.questions.map(q => getAnswerText(q)).join(' | ')}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="pinToBoard('Interview Rule', 'Round ${r.num}: ${r.short}', '${r.questions.map(q => q.shortLabel + ': ' + getAnswerText(q)).join(' • ').replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-md border border-[#E5E3DC] hover:bg-[#F4F3EE] text-[11px] font-medium text-[#6B6A65] hover:text-[#18181B]">Pin to Board</button>
+                    <button onclick="jumpToRound(${r.num})" class="px-2 py-1 rounded-md bg-[#F4F3EE] hover:bg-[#E5E3DC] text-[11px] font-semibold text-[#18181B]">Edit</button>
+                  </div>
+                </div>
+              `).join('')}
+
+              <!-- Cross-SOP Note Banner (if present on active round) -->
+              ${currObj.crossSopNote ? `
+                <div class="bg-[#FEF9C3]/60 rounded-xl border border-[#FDE047] p-4 animate-fade-up">
+                  <div class="text-xs font-bold text-[#854D0E] mb-1">${currObj.crossSopNote.title}</div>
+                  <p class="text-xs text-[#854D0E]/90 leading-relaxed">${currObj.crossSopNote.body}</p>
+                </div>
+              ` : ''}
+
+              <!-- Active Round Card -->
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] overflow-hidden animate-fade-up">
+                <div class="px-5 py-3.5 bg-[#F4F3EE] border-b border-[#E5E3DC] flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${currObj.isVocabRound ? 'bg-[#F3E8FF] text-[#6B21A8]' : 'bg-[#18181B] text-white'}">
+                      ${currObj.isVocabRound ? 'Quick Term Check' : 'Input Needed'}
+                    </span>
+                    <h2 class="text-xs font-bold text-[#18181B]">Round ${currObj.num} — ${currObj.title}</h2>
+                  </div>
+                  <span class="text-[11px] text-[#6B6A65]">${currObj.questions.length} questions</span>
+                </div>
+
+                <div class="divide-y divide-[#E5E3DC]">
+                  ${currObj.questions.map((q, qIdx) => {
+                    const isColleague = q.mode === 'colleague';
+                    return `
+                      <div class="p-5 ${isColleague ? 'bg-[#FEF9C3]/20' : ''}">
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                          <p class="text-xs font-semibold text-[#18181B] leading-relaxed">${qIdx + 1}. ${q.question}</p>
+                          <button onclick="highlightClause('${q.sopSectionId}')" class="shrink-0 px-2 py-0.5 rounded bg-[#F4F3EE] hover:bg-[#E5E3DC] border border-[#E5E3DC] text-[11px] font-mono font-semibold text-[#18181B]">${q.sopRef}</button>
+                        </div>
+
+                        <div class="space-y-2">
+                          ${q.options.map((opt, oIdx) => {
+                            const selected = q.mode === 'option' && q.selected === opt.label;
+                            return `
+                              <button onclick="selectQuestionOption('${q.id}', '${opt.label.replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 ${
+                                selected ? 'bg-[#FAF9F6] border-[#18181B] font-medium text-[#18181B]' : 'bg-white border-[#E5E3DC] text-[#6B6A65] hover:border-[#A8A59C] hover:text-[#18181B]'
+                              }">
+                                <span class="flex items-center gap-2.5">
+                                  <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${selected ? 'border-[#18181B] bg-[#18181B]' : 'border-[#D6D3C9]'}">
+                                    ${selected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+                                  </span>
+                                  <span>${oIdx + 1}. ${opt.label}</span>
+                                </span>
+                                ${opt.recommended ? `<span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#166534]">Recommended</span>` : ''}
+                              </button>
+                            `;
+                          }).join('')}
+
+                          <!-- Something else + Ask a Colleague -->
+                          <div class="pt-1 flex flex-wrap items-center gap-2">
+                            <button onclick="selectCustomMode('${q.id}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
+                              q.mode === 'custom' ? 'bg-[#18181B] text-white border-[#18181B]' : 'bg-white text-[#6B6A65] border-[#E5E3DC] hover:text-[#18181B]'
+                            }">Something else — Tell me what you actually want</button>
+
+                            <button onclick="toggleColleagueFlag('${q.id}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
+                              isColleague ? 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE047] font-semibold' : 'bg-white text-[#6B6A65] border-[#E5E3DC] hover:text-[#18181B]'
+                            }">${isColleague ? 'Asked a Colleague ✓' : 'Ask a Colleague'}</button>
+
+                            ${isColleague ? `
+                              <select onchange="changeColleagueTeam('${q.id}', this.value)" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-[#FDE047] text-[#854D0E] focus:outline-none">
+                                ${COLLEAGUE_TEAMS.map(t => `<option value="${t}" ${q.colleagueTeam === t ? 'selected' : ''}>Team: ${t}</option>`).join('')}
+                              </select>
+                            ` : ''}
+                          </div>
+
+                          ${q.mode === 'custom' ? `
+                            <input id="custom-${q.id}" type="text" value="${q.customText.replace(/"/g, '&quot;')}" oninput="findQuestion('${q.id}').question.customText = this.value" placeholder="Type your desk's exact rule..." class="w-full mt-1.5 px-3 py-2 rounded-lg border border-[#18181B] text-xs bg-white focus:outline-none" />
+                          ` : ''}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer Bar -->
+            <div class="bg-white border-t border-[#E5E3DC] px-5 py-3 flex items-center justify-between gap-3 shrink-0">
+              <span class="text-xs text-[#6B6A65]">${submitted.length} of ${rounds.length} rounds confirmed</span>
+              <button onclick="submitRound()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold transition-colors">
+                ${currNum < rounds.length ? `Select & Continue to Round ${currNum + 1}` : 'Finish Interview & Review Plan'}
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </section>
+
+          <!-- Right Pane: 3 Context Tabs -->
+          <aside class="w-full lg:w-[46%] bg-white flex flex-col min-h-0">
+            <div class="border-b border-[#E5E3DC] px-5 pt-3 flex items-center gap-5 shrink-0">
+              ${[
+                { id: 'sop', label: isSop ? 'Source SOP' : 'Living Spec (Draft SOP)' },
+                { id: 'decisions', label: 'Decision Log & Terms' },
+                { id: 'preview', label: 'Workflow Preview' }
+              ].map(t => `
+                <button onclick="state.rightTab='${t.id}'; render();" class="pb-2.5 text-xs font-semibold border-b-2 transition-colors ${
+                  state.rightTab === t.id ? 'border-[#18181B] text-[#18181B]' : 'border-transparent text-[#6B6A65] hover:text-[#18181B]'
+                }">${t.label}</button>
+              `).join('')}
+            </div>
+            <div class="flex-1 overflow-y-auto">
+              ${renderStage2RightPane()}
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. STAGE 3: PLAN SIGN-OFF
+    // =========================================================================
+
+    function renderStage3() {
+      const isSop = state.intakeMode === 'sop';
+      const rounds = getActiveRounds();
+      const submittedCount = state.submittedRounds[state.intakeMode].length;
+      const allQ = getAllQuestions();
+      const flagged = allQ.filter(q => q.mode === 'colleague');
+
+      const summary = isSop
+        ? {
+            starts: `${getAnswerText(rounds[0].questions[0])} • Late feed rule: ${getAnswerText(rounds[0].questions[1])}`,
+            automated: `Triage: ${getAnswerText(rounds[3].questions[0])} • Minor breaks: ${getAnswerText(rounds[2].questions[1])}`,
+            approvals: `${getAnswerText(rounds[5].questions[0])} • 5:30 PM escalation: ${getAnswerText(rounds[5].questions[1])}`,
+            exceptions: `Stale prices: ${getAnswerText(rounds[4].questions[0])} • Variance: ${getAnswerText(rounds[2].questions[0])}`
+          }
+        : {
+            starts: `${getAnswerText(rounds[0].questions[0])} • Scope: ${getAnswerText(rounds[0].questions[1])}`,
+            automated: `Side letters: ${getAnswerText(rounds[2].questions[0])} • Late redemptions: ${getAnswerText(rounds[2].questions[1])}`,
+            approvals: `${getAnswerText(rounds[4].questions[0])} • Escalation: ${getAnswerText(rounds[4].questions[1])}`,
+            exceptions: `Variance: ${getAnswerText(rounds[3].questions[0])} • Missing HWM: ${getAnswerText(rounds[3].questions[1])}`
+          };
+
+      return `
+        ${!isInterviewComplete() ? `
+          <div class="bg-[#FEF9C3] border-b border-[#FDE047] px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs text-[#854D0E]"><strong>Draft Preview:</strong> ${rounds.length - submittedCount} interview rounds are still open. Previewing with recommended defaults.</span>
+            <button onclick="autoFillRemainingDefaults()" class="px-3 py-1 rounded-lg bg-[#18181B] text-white text-xs font-semibold">Apply Recommended Defaults</button>
+          </div>
+        ` : ''}
+
+        <div class="max-w-4xl w-full mx-auto px-6 py-7 space-y-5 animate-fade-up">
+          <div class="bg-white rounded-2xl border border-[#E5E3DC] overflow-hidden">
+            <div class="p-6 border-b border-[#E5E3DC] flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#166534]">Four-Eyes Sign-Off Enforced</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#166534]">${isSop ? '6:00 PM EST Cutoff Guard' : 'Month-End Lock Guard'}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F4F3EE] text-[#18181B]">${submittedCount}/${rounds.length} Rounds Completed</span>
+                </div>
+                <h1 class="text-lg font-bold text-[#18181B]">${isSop ? SOP_DATA.title : PROBLEM_DATA.fullTitle}</h1>
+                <p class="text-xs text-[#6B6A65] mt-0.5">Plain-English operational plan ready for Fund Controller review and Workflow Canvas generation.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="pinToBoard('Plan Sign-Off', '${(isSop ? SOP_DATA.title : PROBLEM_DATA.title).replace(/'/g, "\\'")} — Sign-Off Summary', 'Four-Eyes Enforced • ${summary.approvals.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-white border border-[#E5E3DC] hover:bg-[#F4F3EE] text-xs font-semibold text-[#18181B]">Pin to Board</button>
+                <button onclick="openSendColleagueModal()" class="px-3 py-1.5 rounded-lg bg-white border border-[#E5E3DC] hover:bg-[#F4F3EE] text-xs font-semibold text-[#18181B]">Send Blueprint</button>
+                <button onclick="buildCanvasWithChecklist()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold">
+                  Build Workflow Canvas
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 Plain-English Cards -->
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#166534] mb-1.5">What Starts It</div>
+                <p class="text-xs text-[#18181B] leading-relaxed">${summary.starts}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#18181B] mb-1.5">Automated Steps</div>
+                <p class="text-xs text-[#18181B] leading-relaxed">${summary.automated}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#854D0E] mb-1.5">Human Approvals</div>
+                <p class="text-xs text-[#18181B] leading-relaxed">${summary.approvals}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC]">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#991B1B] mb-1.5">Exception Handling</div>
+                <p class="text-xs text-[#18181B] leading-relaxed">${summary.exceptions}</p>
+              </div>
+            </div>
+
+            <!-- Systems & Tools Needed -->
+            <div class="px-6 pb-5">
+              <div class="p-4 rounded-xl border border-[#E5E3DC] bg-white">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#6B6A65] mb-2.5">Systems & Tools Needed</div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF3] text-[#166534] font-medium">✓ SimCorp Dimension</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF3] text-[#166534] font-medium">✓ Bloomberg Pricing Feed</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF3] text-[#166534] font-medium">✓ Global Custody Hub</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#F3E8FF] text-[#6B21A8] font-medium">EOD NAV Tracker Excel • IT Setup Requested — won't block draft</span>
+                </div>
+              </div>
+            </div>
+
+            ${flagged.length > 0 ? `
+              <div class="px-6 pb-5">
+                <div class="p-4 rounded-xl bg-[#FEF9C3]/50 border border-[#FDE047]">
+                  <div class="text-xs font-bold text-[#854D0E] mb-2">Open Colleague Questions (${flagged.length}) — Logged in Handoffs & Inbox</div>
+                  <div class="space-y-1.5">
+                    ${flagged.map(f => `<div class="text-xs text-[#854D0E]">• <strong>${f.sopRef} ${f.shortLabel}</strong> → Assigned to <strong>${f.colleagueTeam}</strong></div>`).join('')}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- Collapsible Audit Trace & Technical Blueprint Drawer -->
+            <div class="border-t border-[#E5E3DC] bg-[#FAF9F6]">
+              <button onclick="state.auditDrawerOpen = !state.auditDrawerOpen; render();" class="w-full px-6 py-3 flex items-center justify-between text-xs font-semibold text-[#18181B] hover:bg-[#F4F3EE] transition-colors">
+                <span class="flex items-center gap-2">
+                  <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-[#6B6A65]"></i>
+                  Audit Trace & Technical Blueprint (${allQ.length} traceable rules)
+                </span>
+                <i data-lucide="${state.auditDrawerOpen ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-[#6B6A65]"></i>
+              </button>
+              ${state.auditDrawerOpen ? `
+                <div class="px-6 pb-5 space-y-2 text-[11px] font-mono text-[#6B6A65]">
+                  ${allQ.map(q => `<div class="p-2 rounded bg-white border border-[#E5E3DC]"><strong class="text-[#18181B]">[${q.sopRef} / R${q.roundNum}]</strong> ${q.shortLabel} &rarr; ${getAnswerText(q)}</div>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. STAGE 4: WORKFLOW CANVAS
+    // =========================================================================
+
+    function getCanvasNodes() {
+      const isSop = state.intakeMode === 'sop';
+      const rounds = getActiveRounds();
+
+      const base = isSop
+        ? [
+            { id: 'node_1', type: 'Start Trigger', accent: '#166534', badgeBg: '#ECFDF3', badgeText: '#166534', action: '5:00 PM Daily Valuation Cutoff', system: 'SimCorp Dimension', desc: getAnswerText(rounds[0].questions[0]), x: 30, y: 170, ref: '§1 • Round 1', sourceText: SOP_DATA.sections[0].text, tweaks: ['Start at 4:45 PM EST', 'Notify Fund Accounting Desk', 'Include Alternatives'] },
+            { id: 'node_2', type: 'System Action', accent: '#18181B', badgeBg: '#F4F3EE', badgeText: '#18181B', action: 'Load Bloomberg & Custody Feeds', system: 'Bloomberg + Custody Hub', desc: getAnswerText(rounds[0].questions[1]), x: 270, y: 170, ref: '§2 • Round 1', sourceText: SOP_DATA.sections[1].text, tweaks: ['Auto-retry feed after 5m', 'Switch to LSEG at 4:30 PM', 'Alert Custody Ops on delay'] },
+            { id: 'node_3', type: 'AI Assistant', accent: '#6B21A8', badgeBg: '#F3E8FF', badgeText: '#6B21A8', action: 'Triage Stale Prices & Breaks', system: 'FlowCraft AI', desc: getAnswerText(rounds[3].questions[0]), x: 510, y: 170, ref: '§2–§3 • Round 4', sourceText: SOP_DATA.sections[2].text, tweaks: ['Lower threshold to 25 bps', 'Flag 2-day stale prices', 'Check corporate actions first'] },
+            { id: 'node_4', type: 'System Action', accent: '#18181B', badgeBg: '#F4F3EE', badgeText: '#18181B', action: 'Park Immaterial Breaks to T+1', system: 'SimCorp Dimension', desc: getAnswerText(rounds[1].questions[0]), x: 510, y: 350, ref: '§3 • Round 2', sourceText: SOP_DATA.sections[2].text, tweaks: ['Auto-clear under $500', 'Log in SimCorp EOD register', 'Send T+1 morning digest'] },
+            { id: 'node_5', type: 'Human Approval', accent: '#854D0E', badgeBg: '#FEF9C3', badgeText: '#854D0E', action: 'Four-Eyes NAV Sign-Off', system: 'NAV Oversight Queue', desc: getAnswerText(rounds[5].questions[0]), x: 760, y: 55, ref: '§4 • Round 6', sourceText: SOP_DATA.sections[3].text, tweaks: ['Require Fund Controller sign-off', 'Add Teams escalation at 5:15 PM', 'Lower threshold to 25 bps'] },
+            { id: 'node_6', type: 'Exception Path', accent: '#991B1B', badgeBg: '#FEF2F2', badgeText: '#991B1B', action: '5:30 PM Cutoff & Valuation Escalation', system: 'Teams + Valuation Comm.', desc: getAnswerText(rounds[5].questions[1]), x: 760, y: 350, ref: '§4 • Round 5–6', sourceText: SOP_DATA.sections[3].text, tweaks: ['Add Teams escalation at 5:15 PM', 'Copy Client Service Desk', 'Require written override note'] },
+            { id: 'node_7', type: 'System Action', accent: '#18181B', badgeBg: '#F4F3EE', badgeText: '#18181B', action: 'Release Verified Daily NAV', system: 'Client NAV Notice Email', desc: getAnswerText(rounds[6].questions[1]), x: 760, y: 205, ref: '§5 • Round 7', sourceText: SOP_DATA.sections[4].text, tweaks: ['Hold for one-click release', 'Archive SimCorp audit pack', 'Send 6:00 PM confirmation'] }
+          ]
+        : [
+            { id: 'pnode_1', type: 'Start Trigger', accent: '#166534', badgeBg: '#ECFDF3', badgeText: '#166534', action: 'Month-End NAV Ledger Cutoff', system: 'SimCorp Dimension', desc: getAnswerText(rounds[0].questions[0]), x: 30, y: 170, ref: '§1 • Round 1', sourceText: 'Triggered at month-end NAV ledger cutoff.', tweaks: ['Run preliminary check at T-2', 'Notify Fee Billing Desk', 'Include all share classes'] },
+            { id: 'pnode_2', type: 'System Action', accent: '#18181B', badgeBg: '#F4F3EE', badgeText: '#18181B', action: 'Pull Capital Activity & HWM', system: 'SimCorp + Transfer Agency', desc: getAnswerText(rounds[1].questions[0]), x: 270, y: 170, ref: '§2 • Round 2', sourceText: 'Pulls investor capital activity and HWM records.', tweaks: ['Cross-check Excel workpaper', 'Flag late redemptions', 'Sync quarterly crystallization'] },
+            { id: 'pnode_3', type: 'AI Assistant', accent: '#6B21A8', badgeBg: '#F3E8FF', badgeText: '#6B21A8', action: 'Extract Side-Letter Discounts', system: 'FlowCraft AI', desc: getAnswerText(rounds[2].questions[0]), x: 510, y: 170, ref: '§3 • Round 3', sourceText: 'Extracts fee tiers from PDF side letters.', tweaks: ['Highlight new side letters', 'Verify against Investor Master', 'Flag custom fee caps'] },
+            { id: 'pnode_4', type: 'System Action', accent: '#18181B', badgeBg: '#F4F3EE', badgeText: '#18181B', action: 'Recalculate Late Redemptions', system: 'SimCorp Dimension', desc: getAnswerText(rounds[2].questions[1]), x: 510, y: 350, ref: '§3 • Round 3', sourceText: 'Auto-recalculates affected investor series.', tweaks: ['Highlight series-level delta', 'Notify Fund Accountant', 'Pause NAV on >$10k shift'] },
+            { id: 'pnode_5', type: 'Human Approval', accent: '#854D0E', badgeBg: '#FEF9C3', badgeText: '#854D0E', action: 'Fund Controller Four-Eyes Sign-Off', system: 'NAV Oversight Queue', desc: getAnswerText(rounds[4].questions[0]), x: 760, y: 55, ref: '§5 • Round 5', sourceText: 'Four-Eyes approval before GL posting.', tweaks: ['Lower threshold to $2,500', 'Add Teams escalation 2h prior', 'Require Fund Controller sign-off'] },
+            { id: 'pnode_6', type: 'Exception Path', accent: '#991B1B', badgeBg: '#FEF2F2', badgeText: '#991B1B', action: 'Missing HWM & Variance Escalation', system: 'Teams + Valuation Comm.', desc: getAnswerText(rounds[3].questions[1]), x: 760, y: 350, ref: '§4 • Round 4', sourceText: 'Escalates missing HWM or >5% variance.', tweaks: ['Copy Client Service Desk', 'Hold share-class accrual', 'Log audit exception note'] },
+            { id: 'pnode_7', type: 'System Action', accent: '#18181B', badgeBg: '#F4F3EE', badgeText: '#18181B', action: 'Post GL Accruals & Audit Pack', system: 'SimCorp Document Vault', desc: getAnswerText(rounds[5].questions[0]), x: 760, y: 205, ref: '§6 • Round 6', sourceText: 'Posts verified accrual journals and archives audit pack.', tweaks: ['Hold for manual click-to-post', 'Email summary to Controller', 'Attach side-letter PDFs'] }
+          ];
+
+      return base.map(n => ({ ...n, desc: state.nodeOverrides[n.id] || n.desc }));
+    }
+
+    function applyNodeTweak(nodeId, text) {
+      const val = (text || '').trim();
+      if (!val) return;
+      state.nodeOverrides[nodeId] = val;
+      if (!state.nodeTweaks[nodeId]) state.nodeTweaks[nodeId] = [];
+      state.nodeTweaks[nodeId].unshift({ text: val, time: 'Just now' });
+      state.chatInput = '';
+      render();
+      showToast(`Step updated: "${val}"`, 'green');
+    }
+
+    function runTestRun() {
+      if (state.simulating) return;
+      state.simulating = true;
+      const isSop = state.intakeMode === 'sop';
+      const path = isSop ? ['node_1', 'node_2', 'node_3', 'node_5', 'node_7'] : ['pnode_1', 'pnode_2', 'pnode_3', 'pnode_5', 'pnode_7'];
+      showToast('Running Test Run along happy path...');
+      path.forEach((id, idx) => {
+        setTimeout(() => {
+          state.simActiveNodeId = id;
+          render();
+          if (idx === path.length - 1) {
+            setTimeout(() => {
+              state.simulating = false;
+              state.simActiveNodeId = null;
+              render();
+              showToast('Test Run complete — Four-Eyes sign-off & delivery verified!', 'green');
+            }, 850);
+          }
+        }, idx * 600);
+      });
+    }
+
+    function renderStage4() {
+      const isSop = state.intakeMode === 'sop';
+      const nodes = getCanvasNodes();
+      const selId = state.selectedNodeId[state.intakeMode];
+      const selNode = nodes.find(n => n.id === selId) || nodes[0];
+      const tweaks = state.nodeTweaks[selNode.id] || [];
+
+      const edges = isSop
+        ? [
+            { from: 'node_1', to: 'node_2' }, { from: 'node_2', to: 'node_3' },
+            { from: 'node_3', to: 'node_4', dashed: true }, { from: 'node_3', to: 'node_5', dashed: true },
+            { from: 'node_3', to: 'node_7' }, { from: 'node_5', to: 'node_7' },
+            { from: 'node_4', to: 'node_6', dashed: true, color: '#991B1B' }
+          ]
+        : [
+            { from: 'pnode_1', to: 'pnode_2' }, { from: 'pnode_2', to: 'pnode_3' },
+            { from: 'pnode_3', to: 'pnode_4', dashed: true }, { from: 'pnode_3', to: 'pnode_5', dashed: true },
+            { from: 'pnode_3', to: 'pnode_7' }, { from: 'pnode_5', to: 'pnode_7' },
+            { from: 'pnode_4', to: 'pnode_6', dashed: true, color: '#991B1B' }
+          ];
+
+      function pathD(e) {
+        const a = nodes.find(n => n.id === e.from);
+        const b = nodes.find(n => n.id === e.to);
+        const w = 215, h = 96;
+        if (a.x === b.x) {
+          const x1 = a.x + w / 2, y1 = a.y + h, x2 = b.x + w / 2, y2 = b.y, cy = (y1 + y2) / 2;
+          return `M ${x1} ${y1} C ${x1} ${cy}, ${x2} ${cy}, ${x2} ${y2}`;
+        }
+        const x1 = a.x + w, y1 = a.y + h / 2, x2 = b.x, y2 = b.y + h / 2, cx = (x1 + x2) / 2;
+        return `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+      }
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0 h-full overflow-hidden">
+          <!-- Canvas Area -->
+          <section class="w-full lg:w-[68%] flex flex-col dot-grid border-r border-[#E5E3DC] relative overflow-hidden">
+            <div class="p-4 flex flex-wrap items-center justify-between gap-2 z-10">
+              <div class="flex items-center gap-2">
+                <button onclick="runTestRun()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  ${state.simulating ? 'Running...' : 'Test Run'}
+                </button>
+                <button onclick="openExportBlueprintModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E5E3DC] hover:bg-[#F4F3EE] text-[#18181B] text-xs font-semibold">
+                  <i data-lucide="file-output" class="w-3.5 h-3.5"></i>
+                  Export Workflow Blueprint
+                </button>
+                <button onclick="openSendColleagueModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E5E3DC] hover:bg-[#F4F3EE] text-[#18181B] text-xs font-semibold">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                  Send to Colleague
+                </button>
+              </div>
+              <button onclick="setIntakeMode('${isSop ? 'problem' : 'sop'}', true)" class="px-3 py-1.5 rounded-lg bg-white border border-[#E5E3DC] hover:bg-[#F4F3EE] text-[#6B6A65] hover:text-[#18181B] text-xs font-semibold">
+                Switch Mode (${isSop ? 'Problem' : 'SOP'})
+              </button>
+            </div>
+
+            <div class="flex-1 overflow-auto px-4 pb-8">
+              <div class="relative origin-top-left" style="width: 1020px; height: 490px; transform: scale(${state.canvasZoom});">
+                <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1020 490">
+                  <defs>
+                    <marker id="arr-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#A8A59C" /></marker>
+                    <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#991B1B" /></marker>
+                  </defs>
+                  ${edges.map(e => `<path d="${pathD(e)}" fill="none" stroke="${e.color || '#A8A59C'}" stroke-width="1.75" ${e.dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="${e.color ? 'url(#arr-rose)' : 'url(#arr-ink)'}" />`).join('')}
+                </svg>
+
+                ${nodes.map(n => {
+                  const isSel = selNode.id === n.id;
+                  const isSim = state.simActiveNodeId === n.id;
+                  return `
+                    <button onclick="state.selectedNodeId['${state.intakeMode}']='${n.id}'; render();" style="left:${n.x}px; top:${n.y}px; width:215px; border-left: 4px solid ${n.accent};" class="absolute text-left bg-white rounded-xl border border-[#E5E3DC] p-3 shadow-xs hover:shadow-md transition-all ${isSel ? 'node-selected z-20' : 'z-10'} ${isSim ? 'sim-active-node z-30' : ''}">
+                      <div class="flex items-center justify-between gap-1 mb-1">
+                        <span style="background:${n.badgeBg}; color:${n.badgeText};" class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase">${n.type}</span>
+                        <span class="text-[10px] font-mono text-[#6B6A65]">${n.ref.split('•')[0]}</span>
+                      </div>
+                      <div class="text-xs font-bold text-[#18181B] truncate">${n.action}</div>
+                      <div class="text-[11px] text-[#6B6A65] truncate mt-0.5">${n.desc}</div>
+                      <div class="mt-2 text-[10px] font-medium text-[#6B6A65] bg-[#F4F3EE] px-2 py-0.5 rounded inline-block truncate max-w-full">${n.system}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Step Details Inspector -->
+          <aside class="w-full lg:w-[32%] bg-white flex flex-col min-h-0">
+            <div class="p-5 border-b border-[#E5E3DC]">
+              <span style="background:${selNode.badgeBg}; color:${selNode.badgeText};" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase">${selNode.type}</span>
+              <h2 class="text-sm font-bold text-[#18181B] mt-2">${selNode.action}</h2>
+              <p class="text-xs text-[#6B6A65] mt-1">${selNode.desc}</p>
+              <div class="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F3EE] text-[11px] font-semibold text-[#18181B]">
+                <i data-lucide="database" class="w-3 h-3 text-[#6B6A65]"></i>
+                ${selNode.system}
+              </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+              <!-- Traceability Card -->
+              <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC] space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#6B6A65]">Traceability</span>
+                  <span class="text-[11px] font-mono font-semibold text-[#18181B]">${selNode.ref}</span>
+                </div>
+                <p class="text-xs text-[#6B6A65] leading-relaxed">"${selNode.sourceText}"</p>
+              </div>
+
+              ${tweaks.length > 0 ? `
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-[#166534] mb-1.5">Applied Adjustments</div>
+                  <div class="space-y-1.5">
+                    ${tweaks.map(t => `<div class="px-3 py-2 rounded-lg bg-[#ECFDF3] text-[#166534] text-xs">✓ ${t.text}</div>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Adjust this Step -->
+            <div class="p-4 border-t border-[#E5E3DC] bg-[#FAF9F6]">
+              <div class="text-[11px] font-bold text-[#18181B] mb-2">Adjust this Step</div>
+              <div class="flex flex-wrap gap-1.5 mb-2.5">
+                ${selNode.tweaks.map(qt => `
+                  <button onclick="applyNodeTweak('${selNode.id}', '${qt.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full bg-white border border-[#E5E3DC] hover:border-[#18181B] text-[11px] font-medium text-[#18181B] transition-colors">+ ${qt}</button>
+                `).join('')}
+              </div>
+              <form onsubmit="event.preventDefault(); applyNodeTweak('${selNode.id}', document.getElementById('step-tweak-input').value);" class="flex gap-2">
+                <input id="step-tweak-input" type="text" value="${state.chatInput}" oninput="state.chatInput = this.value" placeholder="Type a rule change..." class="flex-1 px-3 py-1.5 rounded-lg border border-[#E5E3DC] bg-white text-xs focus:outline-none focus:border-[#18181B]" />
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#18181B] text-white text-xs font-semibold">Apply</button>
+              </form>
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. OTHER WORKSPACE MODULES (BLUEPRINTS, KNOWLEDGE, SYSTEMS, INBOX, BOARD)
+    // =========================================================================
+
+    function renderBlueprintsView() {
+      const items = [
+        { id: 'SOP-FA-028', name: 'Daily NAV Pricing & Breaks', mode: 'sop', status: 'In Progress', updated: 'Today', owner: 'Fund Accounting' },
+        { id: 'DRAFT-FA-001', name: 'Month-End Fee Accruals', mode: 'problem', status: 'Draft Spec', updated: 'Today', owner: 'Fee Billing' },
+        { id: 'SOP-FA-011', name: 'Fixed Income Valuation & Stale Prices', mode: 'sop', status: 'Approved', updated: 'Nov 2026', owner: 'Valuation Ops' }
+      ];
+      return `
+        <div class="max-w-5xl w-full mx-auto px-6 py-7 animate-fade-up">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${items.map(b => `
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[11px] font-mono text-[#6B6A65]">${b.id}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${b.status === 'Approved' ? 'bg-[#ECFDF3] text-[#166534]' : 'bg-[#FEF9C3] text-[#854D0E]'}">${b.status}</span>
+                  </div>
+                  <h3 class="text-sm font-bold text-[#18181B]">${b.name}</h3>
+                  <p class="text-xs text-[#6B6A65] mt-1">${b.owner} • Updated ${b.updated}</p>
+                </div>
+                <button onclick="setIntakeMode('${b.mode}', true)" class="w-full py-2 rounded-xl bg-[#F4F3EE] hover:bg-[#18181B] hover:text-white text-[#18181B] text-xs font-semibold transition-colors">Open in Studio</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderKnowledgeView() {
+      const list = state.knowledge[state.knowledgeTab];
+      const selected = list.find(k => k.id === state.selectedKnowledgeId) || list[0];
+      const pColors = {
+        Critical: 'bg-[#FEF2F2] text-[#991B1B]',
+        High: 'bg-[#FEF9C3] text-[#854D0E]',
+        Standard: 'bg-[#F4F3EE] text-[#6B6A65]'
+      };
+
+      return `
+        <div class="max-w-6xl w-full mx-auto px-6 py-7 animate-fade-up">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div class="inline-flex p-1 rounded-xl bg-[#F4F3EE] border border-[#E5E3DC]">
+              <button onclick="state.knowledgeTab='global'; render();" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.knowledgeTab === 'global' ? 'bg-[#18181B] text-white' : 'text-[#6B6A65]'}">Enterprise Standards (Global) · ${state.knowledge.global.length}</button>
+              <button onclick="state.knowledgeTab='local'; render();" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.knowledgeTab === 'local' ? 'bg-[#18181B] text-white' : 'text-[#6B6A65]'}">Desk / Fund Nuances (Local) · ${state.knowledge.local.length}</button>
+            </div>
+            <button onclick="openAddRuleModal()" class="px-3.5 py-2 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold">+ Add / Import Rule</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 space-y-2.5">
+              ${list.map(k => `
+                <button onclick="state.selectedKnowledgeId='${k.id}'; render();" class="w-full text-left p-4 rounded-2xl bg-white border transition-all ${selected && selected.id === k.id ? 'border-[#18181B] shadow-xs' : 'border-[#E5E3DC] hover:border-[#A8A59C]'}">
+                  <div class="flex items-center gap-2 mb-1.5">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${pColors[k.priority] || pColors.Standard}">${k.priority}</span>
+                    <span class="px-2 py-0.5 rounded bg-[#FAF9F6] border border-[#E5E3DC] text-[10px] font-semibold text-[#6B6A65]">${k.category}</span>
+                    <span class="text-[11px] text-[#6B6A65] ml-auto">${k.source}</span>
+                  </div>
+                  <p class="text-xs font-medium text-[#18181B] leading-relaxed">${k.title}</p>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-[#E5E3DC] p-5 h-fit">
+              ${selected ? `
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#6B6A65] mb-2">Rule Details</div>
+                <p class="text-xs font-semibold text-[#18181B] leading-relaxed mb-3">${selected.title}</p>
+                <div class="space-y-1.5 text-xs text-[#6B6A65] border-t border-[#E5E3DC] pt-3">
+                  <div><strong>Scope:</strong> ${state.knowledgeTab === 'global' ? 'Enterprise Standard (All Workflows)' : 'Local Desk Nuance'}</div>
+                  <div><strong>Source:</strong> ${selected.source}</div>
+                  <div><strong>Last Updated:</strong> ${selected.updated}</div>
+                </div>
+              ` : '<p class="text-xs text-[#6B6A65]">Select a rule to view details.</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSystemsView() {
+      const core = [
+        { name: 'SimCorp Dimension', desc: 'Official Fund Accounting Book & EOD Register', status: 'connected', pill: 'bg-[#ECFDF3] text-[#166534]' },
+        { name: 'Bloomberg Pricing Feed', desc: 'Daily EOD security prices & stale-price flags', status: 'connected', pill: 'bg-[#ECFDF3] text-[#166534]' },
+        { name: 'Global Custody Hub', desc: 'Daily cash & position statements', status: 'connected', pill: 'bg-[#ECFDF3] text-[#166534]' },
+        { name: 'EOD NAV Tracker Excel', desc: 'Local desk exception spreadsheet', status: 'not connected — IT setup requested', pill: 'bg-[#FEF2F2] text-[#991B1B]' }
+      ];
+      const channels = [
+        { name: 'Teams — Fund Accounting Desk', desc: 'Cutoff reminders & break escalations', status: 'ready' },
+        { name: 'Client NAV Notice Email', desc: 'Approved 6:00 PM EST client NAV distribution', status: 'ready' },
+        { name: 'Valuation Committee Queue', desc: 'Stale price & fair-value escalation routing', status: 'ready' }
+      ];
+
+      return `
+        <div class="max-w-5xl w-full mx-auto px-6 py-7 space-y-6 animate-fade-up">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#6B6A65] mb-3">Core Systems (Read & Write)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${core.map(c => `
+                <div class="bg-white rounded-2xl border border-[#E5E3DC] p-4 flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-xs font-bold text-[#18181B]">${c.name}</div>
+                    <div class="text-[11px] text-[#6B6A65] mt-0.5">${c.desc}</div>
+                  </div>
+                  <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.pill}">${c.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#6B6A65] mb-3">Alert & Approval Channels (Send)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              ${channels.map(ch => `
+                <div class="bg-white rounded-2xl border border-[#E5E3DC] p-4 flex flex-col justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-bold text-[#18181B]">${ch.name}</div>
+                    <div class="text-[11px] text-[#6B6A65] mt-0.5">${ch.desc}</div>
+                  </div>
+                  <span class="self-start px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#166534]">${ch.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#E5E3DC] overflow-hidden">
+            <div class="px-5 py-3 border-b border-[#E5E3DC] text-xs font-bold text-[#18181B]">System Readiness & Data Notes</div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#FAF9F6] border-b border-[#E5E3DC] text-[11px] text-[#6B6A65]">
+                <tr><th class="py-2.5 px-5">System</th><th class="py-2.5 px-5">Last Sync</th><th class="py-2.5 px-5">Readiness Note</th></tr>
+              </thead>
+              <tbody class="divide-y divide-[#E5E3DC]">
+                <tr><td class="py-2.5 px-5 font-medium">SimCorp Dimension</td><td class="py-2.5 px-5 text-[#6B6A65]">5 mins ago</td><td class="py-2.5 px-5 text-[#166534]">Clean — Four-Eyes API active</td></tr>
+                <tr><td class="py-2.5 px-5 font-medium">Bloomberg Pricing Feed</td><td class="py-2.5 px-5 text-[#6B6A65]">Today 4:15 PM</td><td class="py-2.5 px-5 text-[#166534]">Clean — Backup LSEG configured</td></tr>
+                <tr><td class="py-2.5 px-5 font-medium">EOD NAV Tracker Excel</td><td class="py-2.5 px-5 text-[#6B6A65]">Manual</td><td class="py-2.5 px-5 text-[#854D0E]">IT ticket open — does not block draft</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInboxView() {
+      const sel = state.inbox.find(i => i.id === state.selectedInboxId) || state.inbox[0];
+      const pill = st => st === 'Approved' ? 'bg-[#ECFDF3] text-[#166534]' : st === 'IT Ticket Sent' ? 'bg-[#F3E8FF] text-[#6B21A8]' : 'bg-[#FEF9C3] text-[#854D0E]';
+
+      return `
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0 h-full overflow-hidden">
+          <div class="w-full lg:w-[40%] border-r border-[#E5E3DC] bg-white overflow-y-auto divide-y divide-[#E5E3DC]">
+            ${state.inbox.map(item => `
+              <button onclick="state.selectedInboxId='${item.id}'; render();" class="w-full text-left p-4 transition-colors ${sel && sel.id === item.id ? 'bg-[#F4F3EE]' : 'hover:bg-[#FAF9F6]'}">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-[10px] font-bold uppercase text-[#6B6A65]">${item.type} • ${item.to}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${pill(item.status)}">${item.status}</span>
+                </div>
+                <div class="text-xs font-semibold text-[#18181B] truncate">${item.subject}</div>
+                <div class="text-[11px] text-[#6B6A65] mt-0.5">${item.time}</div>
+              </button>
+            `).join('')}
+          </div>
+          <div class="flex-1 p-6 bg-[#FAF9F6] overflow-y-auto">
+            ${sel ? `
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-6 max-w-2xl">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${pill(sel.status)}">${sel.status}</span>
+                  <span class="text-xs text-[#6B6A65]">${sel.time}</span>
+                </div>
+                <h2 class="text-sm font-bold text-[#18181B]">${sel.subject}</h2>
+                <div class="text-xs text-[#6B6A65] mt-1 mb-4">To: <strong>${sel.to}</strong> (${sel.type})</div>
+                <div class="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E3DC] text-xs text-[#18181B] whitespace-pre-wrap leading-relaxed">${sel.body}</div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBoardView() {
+      return `
+        <div class="max-w-5xl w-full mx-auto px-6 py-7 animate-fade-up">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.board.map(b => `
+              <div class="bg-white rounded-2xl border border-[#E5E3DC] p-5">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F4F3EE] text-[#18181B]">${b.tag}</span>
+                  <span class="text-[11px] text-[#6B6A65]">${b.pinnedAt}</span>
+                </div>
+                <h3 class="text-sm font-bold text-[#18181B]">${b.title}</h3>
+                <div class="text-[11px] text-[#6B6A65] mt-0.5 mb-2.5">Workflow: ${b.workflow}</div>
+                <p class="text-xs text-[#18181B]/80 leading-relaxed">${b.detail}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. MODALS (EXPORT BLUEPRINT, SEND TO COLLEAGUE, ADD RULE, DRAFT SOP)
+    // =========================================================================
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    function openModal(html) {
+      document.getElementById('modal-panel').innerHTML = html;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Copied to clipboard!', 'green');
+    }
+
+    function openExportBlueprintModal(tab = 'plain') {
+      const isSop = state.intakeMode === 'sop';
+      const nodes = getCanvasNodes();
+      const plain = `FLOWCRAFT WORKFLOW BLUEPRINT\nWorkflow: ${isSop ? SOP_DATA.title : PROBLEM_DATA.fullTitle}\nGovernance: Four-Eyes Enforced • ${isSop ? '6:00 PM EST Cutoff' : 'Month-End Lock'}\n\nSTEPS:\n${nodes.map((n, i) => `${i + 1}. [${n.type}] ${n.action} (${n.system})\n   Rule: ${n.desc} (${n.ref})`).join('\n')}`;
+      const tech = `IT HANDOFF SPEC\nID: ${isSop ? SOP_DATA.id : PROBLEM_DATA.id}\nSystems: ${[...new Set(nodes.map(n => n.system))].join(', ')}\nUnconnected Local Tools: EOD NAV Tracker Excel (IT Ticket Open)\n\nTRACEABLE RULES:\n${getAllQuestions().map(q => `- [${q.sopRef}] ${q.shortLabel}: ${getAnswerText(q)}`).join('\n')}`;
+
+      openModal(`
+        <div class="px-5 py-4 border-b border-[#E5E3DC] flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#18181B]">Export Workflow Blueprint</h3>
+            <p class="text-xs text-[#6B6A65]">Switch between Plain-English Guide and IT Handoff Spec</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="inline-flex p-0.5 rounded-lg bg-[#F4F3EE] border border-[#E5E3DC]">
+              <button onclick="openExportBlueprintModal('plain')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold ${tab === 'plain' ? 'bg-white text-[#18181B]' : 'text-[#6B6A65]'}">Plain-English Guide</button>
+              <button onclick="openExportBlueprintModal('tech')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold ${tab === 'tech' ? 'bg-white text-[#18181B]' : 'text-[#6B6A65]'}">IT Handoff Spec</button>
+            </div>
+            <button onclick="closeModal()" class="p-1 text-[#6B6A65] hover:text-[#18181B]"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+        <pre id="export-pre" class="p-5 bg-[#FAF9F6] text-xs text-[#18181B] whitespace-pre-wrap max-h-[55vh] overflow-y-auto font-sans leading-relaxed">${tab === 'plain' ? plain : tech}</pre>
+        <div class="px-5 py-3 border-t border-[#E5E3DC] flex justify-end gap-2">
+          <button onclick="copyText(document.getElementById('export-pre').textContent)" class="px-3.5 py-1.5 rounded-lg bg-[#18181B] text-white text-xs font-semibold">Copy Blueprint</button>
+          <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[#E5E3DC] text-xs font-semibold">Close</button>
+        </div>
+      `);
+    }
+
+    function openDraftSopModal() {
+      const md = `# ${PROBLEM_DATA.fullTitle} (Draft SOP)\n\n` + getActiveRounds().map(r => `## §${r.num} ${r.specTitle}\n` + r.questions.map(q => `- **${q.shortLabel}:** ${getAnswerText(q)}`).join('\n')).join('\n\n');
+      openModal(`
+        <div class="px-5 py-4 border-b border-[#E5E3DC] flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#18181B]">Living Spec (Draft SOP) — Markdown</h3>
+          <button onclick="closeModal()" class="p-1 text-[#6B6A65]"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <pre id="draft-sop-pre" class="p-5 bg-[#FAF9F6] text-xs text-[#18181B] whitespace-pre-wrap max-h-[55vh] overflow-y-auto font-mono">${md}</pre>
+        <div class="px-5 py-3 border-t border-[#E5E3DC] flex justify-end gap-2">
+          <button onclick="copyText(document.getElementById('draft-sop-pre').textContent)" class="px-3.5 py-1.5 rounded-lg bg-[#18181B] text-white text-xs font-semibold">Copy Markdown</button>
+          <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[#E5E3DC] text-xs font-semibold">Close</button>
+        </div>
+      `);
+    }
+
+    function openSendColleagueModal() {
+      const title = state.intakeMode === 'sop' ? SOP_DATA.title : PROBLEM_DATA.fullTitle;
+      openModal(`
+        <div class="px-5 py-4 border-b border-[#E5E3DC] flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#18181B]">Send Blueprint to Colleague</h3>
+          <button onclick="closeModal()" class="p-1 text-[#6B6A65]"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form onsubmit="event.preventDefault(); submitSendColleague();" class="p-5 space-y-3.5 text-xs">
+          <div>
+            <label class="font-semibold text-[#18181B] block mb-1">Recipient Team</label>
+            <select id="send-team" class="w-full px-3 py-2 rounded-xl border border-[#E5E3DC] bg-white">
+              ${COLLEAGUE_TEAMS.map(t => `<option value="${t}">${t}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="font-semibold text-[#18181B] block mb-1">Note / Review Instructions</label>
+            <textarea id="send-note" rows="3" class="w-full px-3 py-2 rounded-xl border border-[#E5E3DC] bg-[#FAF9F6]">Please review the Four-Eyes sign-off and cutoff rules for ${title}.</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[#E5E3DC] font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#18181B] text-white font-semibold">Send & Log in Inbox</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitSendColleague() {
+      const to = document.getElementById('send-team').value;
+      const note = document.getElementById('send-note').value;
+      const title = state.intakeMode === 'sop' ? SOP_DATA.title : PROBLEM_DATA.fullTitle;
+      state.inbox.unshift({
+        id: 'inb_' + Date.now(),
+        type: 'Blueprint Sent',
+        to,
+        subject: `${title} — Workflow Blueprint for Review`,
+        status: 'Pending Reply',
+        time: 'Just now',
+        body: note
+      });
+      closeModal();
+      render();
+      showToast(`Blueprint sent to ${to} & logged in Handoffs & Inbox.`, 'green');
+    }
+
+    function openAddRuleModal() {
+      openModal(`
+        <div class="px-5 py-4 border-b border-[#E5E3DC] flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#18181B]">Add / Import Business Knowledge Rule</h3>
+          <button onclick="closeModal()" class="p-1 text-[#6B6A65]"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form onsubmit="event.preventDefault(); submitNewRule();" class="p-5 space-y-3.5 text-xs">
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="font-semibold block mb-1">Scope</label>
+              <select id="rule-tier" class="w-full px-2.5 py-2 rounded-lg border border-[#E5E3DC]">
+                <option value="global">Enterprise Standard</option>
+                <option value="local">Local Desk Nuance</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Priority</label>
+              <select id="rule-prio" class="w-full px-2.5 py-2 rounded-lg border border-[#E5E3DC]">
+                <option>Critical</option><option>High</option><option>Standard</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Category</label>
+              <select id="rule-cat" class="w-full px-2.5 py-2 rounded-lg border border-[#E5E3DC]">
+                <option>Cutoff</option><option>Term</option><option>Threshold</option><option>Compliance</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Rule or Term Definition</label>
+            <textarea id="rule-text" rows="3" required placeholder="e.g., Fixed Income stale prices escalate after 5 business days..." class="w-full px-3 py-2 rounded-xl border border-[#E5E3DC] bg-[#FAF9F6]"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-1.5 rounded-lg border border-[#E5E3DC] font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#18181B] text-white font-semibold">Save Rule</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitNewRule() {
+      const tier = document.getElementById('rule-tier').value;
+      const prio = document.getElementById('rule-prio').value;
+      const cat = document.getElementById('rule-cat').value;
+      const text = document.getElementById('rule-text').value.trim();
+      if (!text) return;
+      upsertKnowledge(tier, 'k_' + Date.now(), prio, cat, text, 'Manual Entry');
+      state.knowledgeTab = tier;
+      closeModal();
+      render();
+      showToast('Rule added to Business Knowledge.', 'green');
+    }
+
+    // =========================================================================
+    // 11. MAIN RENDER LOOP
+    // =========================================================================
+
+    function render() {
+      renderSidebar();
+      renderHeader();
+      const root = document.getElementById('app-root');
+      if (state.activeView === 'studio') {
+        if (state.stage === 1) root.innerHTML = renderStage1();
+        else if (state.stage === 2) root.innerHTML = renderStage2();
+        else if (state.stage === 3) root.innerHTML = renderStage3();
+        else root.innerHTML = renderStage4();
+      } else if (state.activeView === 'blueprints') {
+        root.innerHTML = renderBlueprintsView();
+      } else if (state.activeView === 'knowledge') {
+        root.innerHTML = renderKnowledgeView();
+      } else if (state.activeView === 'systems') {
+        root.innerHTML = renderSystemsView();
+      } else if (state.activeView === 'inbox') {
+        root.innerHTML = renderInboxView();
+      } else if (state.activeView === 'board') {
+        root.innerHTML = renderBoardView();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    render();
+  </script>
+</body>
+</html>
